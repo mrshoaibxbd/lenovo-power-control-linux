@@ -1,0 +1,32 @@
+#!/bin/sh
+# Stage separate upstream notices and the type-2 loader's relinkable sources.
+set -eu
+doc=$1/usr/share/doc/lenovo-power-control
+out=$2
+cache=${APPIMAGE_SOURCES:-build/loader-cache}
+mkdir -p "$doc" "$cache"
+printf '%s  %s\n' 617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46 "$RUNTIME" | sha256sum -c -
+fetch() {
+    if [ ! -f "$cache/$1" ]; then
+        curl -fsSL --retry 3 "$3" -o "$cache/$1.part"
+        mv "$cache/$1.part" "$cache/$1"
+    fi
+    printf '%s  %s\n' "$2" "$cache/$1" | sha256sum -c -
+}
+commit=fedfad51acc2860b2916a1eef32ba4a500ff31ef
+fetch runtime.tar.gz e27ea3c837e9c660e1a9a2993b673ae93bbb53077330efba8654031e302d4e8e "https://codeload.github.com/AppImage/type2-runtime/tar.gz/$commit"
+fetch fuse-3.15.0.tar.xz 70589cfd5e1cff7ccd6ac91c86c01be340b227285c5e200baa284e401eea2ca0 https://github.com/libfuse/libfuse/releases/download/fuse-3.15.0/fuse-3.15.0.tar.xz
+fetch 0.5.2.tar.gz db0238c5981dabbd80ee09ae15387f390091668ca060a7bc38047912491443d3 https://codeload.github.com/vasi/squashfuse/tar.gz/refs/tags/0.5.2
+fetch musl-1.2.5.tar.gz a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4 https://distfiles.alpinelinux.org/distfiles/v3.21/musl-1.2.5.tar.gz
+fetch mimalloc-LICENSE 19c99805e7a44a34b297a75d1edea9985e300066dfc024d5c99d4236d4573b5d https://raw.githubusercontent.com/microsoft/mimalloc/v2.1.7/LICENSE
+fetch zstd-LICENSE 7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8 https://raw.githubusercontent.com/facebook/zstd/v1.5.6/LICENSE
+fetch zlib-LICENSE e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2 https://raw.githubusercontent.com/madler/zlib/v1.3.2/LICENSE
+cp LICENSE docs/third-party.md "$cache/mimalloc-LICENSE" "$cache/zstd-LICENSE" "$cache/zlib-LICENSE" "$doc/"
+tar -xOf "$cache/runtime.tar.gz" "type2-runtime-$commit/LICENSE" > "$doc/runtime-LICENSE"
+tar -xOf "$cache/runtime.tar.gz" "type2-runtime-$commit/src/runtime/runtime.c" > "$doc/runtime.c"
+tar -xOf "$cache/fuse-3.15.0.tar.xz" fuse-3.15.0/LICENSE fuse-3.15.0/LGPL2.txt > "$doc/libfuse-LICENSE"
+tar -xOf "$cache/0.5.2.tar.gz" squashfuse-0.5.2/LICENSE > "$doc/squashfuse-LICENSE"
+tar -xOf "$cache/musl-1.2.5.tar.gz" musl-1.2.5/COPYRIGHT > "$doc/musl-COPYRIGHT"
+tar --sort=name --owner=0 --group=0 --mtime=@1797659520 -cJf "$out/AppImage-runtime-source.tar.xz" \
+    -C "$(realpath "$cache")" runtime.tar.gz fuse-3.15.0.tar.xz 0.5.2.tar.gz \
+    -C "$(realpath "$doc")" .

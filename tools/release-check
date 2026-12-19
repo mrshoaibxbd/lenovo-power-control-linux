@@ -1,5 +1,5 @@
 #!/bin/sh
-# Assemble local review files only. No remote operations or tag creation.
+# Build local release assets. No publication or tag creation.
 set -eu
 git diff --quiet HEAD --
 ruff check src tests
@@ -12,10 +12,12 @@ if [ -n "${APPIMAGETOOL:-}" ]; then
     packaging/build-appimage
     cat "$out/AppImage.sha256" >>"$out/SHA256SUMS"
 fi
-(cd "$out" && sha256sum PKGBUILD >> SHA256SUMS && sha256sum -c SHA256SUMS)
+(cd "$out" && sha256sum PKGBUILD >> SHA256SUMS)
 {
     cat docs/release-notes.md
-    printf '\n## SHA-256\n\n```text\n'
+    printf '\n## SHA-256 for packages, source and recipe\n\n```text\n'
     cat "$out/SHA256SUMS"
     printf '```\n'
 } > "$out/RELEASE.md"
+# Hash the finished notes last to avoid embedding their own digest.
+(cd "$out" && sha256sum RELEASE.md >>SHA256SUMS && sha256sum -c SHA256SUMS)

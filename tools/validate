@@ -27,3 +27,5 @@ dpkg-source -x dist/v2.0.1/lenovo-power-control_2.0.1-1.dsc "$stage/src"
 (cd "$stage/src" && dpkg-buildpackage -us -uc -b)
 cmp "$pkg" "$stage/$(basename "$pkg")"
 echo "Debian source rebuild is byte-identical"
+tar -xOf dist/v2.0.1/lenovo-power-control_2.0.1.orig.tar.xz lenovo-power-control-2.0.1/LICENSE | cmp LICENSE -
+dpkg-deb --fsys-tarfile "$pkg" | tar -xOf - ./usr/share/doc/lenovo-power-control/copyright | cmp debian/copyright -
