@@ -1,49 +1,108 @@
 # Lenovo Power Control v2.0.1
 
-Monitor battery charge, capacity and power in a native GTK4 and libadwaita dashboard. This independent project is developed by [Md Shoaib Mahmud](https://shoaib.bd). It is not affiliated with or endorsed by Lenovo.
+Lenovo Power Control is a Linux desktop application for monitoring battery charge, capacity and power, and managing charging modes exposed by supported kernel drivers.
 
-[Project repository](https://github.com/mrshoaibxbd/lenovo-power-control-linux) · [GitHub Releases](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases) · [MIT License](https://github.com/mrshoaibxbd/lenovo-power-control-linux/blob/v2.0.1/LICENSE)
+This maintenance release improves value presentation, window-state handling and external-power detection. It also updates project identity and licensing information.
 
-## Highlights
+## Changes in v2.0.1
 
-- Overview, Health, Charging and Diagnostics pages with light, dark and system appearance. Values stay on one line with tooltips for truncated text. The resizable window intercepts F11 and requests windowed mode when GTK reports fullscreen. Compositor shortcuts may override this behavior.
-- UPower D-Bus telemetry with battery selection, hotplug, energy, voltage, power rate, cycle count and time estimates where available. The health indicator compares full-charge energy to design capacity and stops at 100%. The raw ratio is shown separately.
-- A lightning bolt marks confirmed external power. UPower line-power notifications and a read-only sysfs fallback track the connection. Conflicting reports hide the bolt and appear in Diagnostics. Battery readings do not measure adapter output or wall consumption.
-- Dynamic charge_types discovery, matching charge_type support and legacy IdeaPad Conservation Mode fallback. Available policies depend on the laptop, driver and firmware. No universal numeric charging limit is promised.
-- Only Apply Changes initiates administrator authentication. The dedicated PolicyKit helper verifies the controller, serializes requests, writes at most once and reads the hardware state back. Monitoring works without charging controls.
-- About links to the developer, project and published releases. The application never automatically downloads updates.
+- Keep numeric values and identifiers on one line. Truncated text remains available through tooltips and accessible labels.
+- Intercept application fullscreen requests while retaining native decorations, resizing and maximizing. Desktop compositor shortcuts may override application behavior.
+- Add external-power detection using UPower line-power notifications and a read-only sysfs fallback.
+- Show a lightning indicator when external power is confirmed. Conflicting observations are reported in Diagnostics.
+- Add links to the developer website, source repository and published releases.
+- Adopt the MIT License for original project-owned code and artwork.
 
-## Debian installation and upgrades
+## Application features
 
-Download the Debian package and SHA256SUMS from this release. From the download directory run
+- GTK4 and libadwaita interface with Overview, Health, Charging and Diagnostics pages.
+- UPower D-Bus battery monitoring, device selection and hotplug handling.
+- Battery energy, voltage, power rate, charge cycles and time estimates where reported.
+- Capacity-based health calculation with the measured ratio shown separately.
+- Dynamic discovery of Linux charging modes and the legacy Lenovo IdeaPad Conservation Mode interface.
+- Explicit Apply action, PolicyKit authorization, isolated privileged helper, controller validation and hardware-state readback.
+- Monitoring remains available when charging controls are unsupported.
+
+## Debian installation
+
+Download the Debian package and `SHA256SUMS` from this release. Verify the package:
 
 ```sh
 grep '  lenovo-power-control_2.0.1-1_all.deb$' SHA256SUMS | sha256sum -c -
+```
+
+Install or upgrade:
+
+```sh
 sudo apt install ./lenovo-power-control_2.0.1-1_all.deb
+```
+
+Launch as a regular desktop user:
+
+```sh
 lenovo-power-control
 ```
 
-Launch as a regular desktop user. This package upgrades 1.4.2 and the 2.0.0 draft in place. The historical 1.0 package has a different name. Remove with `sudo apt remove lenovo-power-control`. Removal leaves charging policies and user settings alone.
+The package upgrades the published v1.4.2 package and the v2.0.0 review package in place. The historical v1.0.0 package used a different package name.
 
 ## x86-64 AppImage
 
-Requires compatible host Python 3.10+, PyGObject, Cairo, GTK 4.8+, libadwaita 1.2+ and UPower. Charging control requires the trusted host helper and PolicyKit action supplied by the native package. Only extract-and-run was tested. Normal FUSE execution remains unverified.
+The AppImage uses compatible host Python, PyGObject, Cairo, GTK 4, libadwaita and UPower components.
+
+The tested launch method is:
 
 ```sh
 chmod +x LenovoPowerControl-2.0.1-x86_64.AppImage
 ./LenovoPowerControl-2.0.1-x86_64.AppImage --appimage-extract-and-run
 ```
 
-## Validation and limitations
+Normal FUSE-mounted execution has not been verified. Charging control requires the trusted host-installed helper and PolicyKit policy supplied by the native package.
 
-- Debian 12 and 13, Ubuntu 24.04 and 26.04 containers — automated tests, package build, reproducible source rebuild, installation, graphical smoke test and purge.
-- Debian 12 disposable environment — upgrades from v1.4.2 and the v2.0.0 draft.
-- Pop!_OS 26.04, IdeaPad Slim 3 14IRH8 — read-only battery and mains detection. Fast, Standard and Long_Life were advertised, with Long_Life active and legacy conservation enabled.
-- Charging transitions, adapter changes and authentication outcomes were simulated. Physical mode changes and interactive PolicyKit prompts were not tested. Desktop testing used a virtual display. Other compositors, laptop models and Pop!_OS 24.04 remain unverified.
-- PKGBUILD is an untested Arch packaging recipe. No validated RPM, native Arch package or Flatpak is provided.
+## Release artifacts
 
-## Licensing and verification
+- [Debian binary package](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/download/v2.0.1/lenovo-power-control_2.0.1-1_all.deb)
+- [x86-64 AppImage](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/download/v2.0.1/LenovoPowerControl-2.0.1-x86_64.AppImage)
+- [Debian source descriptor](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/download/v2.0.1/lenovo-power-control_2.0.1-1.dsc)
+- [Original source archive](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/download/v2.0.1/lenovo-power-control_2.0.1.orig.tar.xz)
+- [Debian packaging archive](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/download/v2.0.1/lenovo-power-control_2.0.1-1.debian.tar.xz)
+- [AppImage runtime source archive](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/download/v2.0.1/AppImage-runtime-source.tar.xz)
+- [SHA-256 manifest](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/download/v2.0.1/SHA256SUMS)
+- [Arch PKGBUILD](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/download/v2.0.1/PKGBUILD) — experimental and not validated as a native Arch package.
 
-Copyright (c) 2026 Md Shoaib Mahmud. Original project code and artwork are MIT licensed. Third-party components retain their own terms. The AppImage includes separate notices. AppImage-runtime-source.tar.xz provides the loader, libfuse and squashfuse sources, patches and rebuild instructions. The Debian source package consists of the .dsc, .orig.tar.xz and .debian.tar.xz files.
+Download the assets into one directory and run `sha256sum -c SHA256SUMS` to verify the files listed in the manifest.
 
-Download every attached asset into one directory and run `sha256sum -c SHA256SUMS`. The manifest includes RELEASE.md. GitHub-generated source snapshots are separate from the uploaded files. No signature is claimed.
+The AppImage runtime source archive includes source material, patches, notices and rebuild instructions for the bundled AppImage loader. Third-party component licensing is documented in [docs/third-party.md](https://github.com/mrshoaibxbd/lenovo-power-control-linux/blob/main/docs/third-party.md).
+
+## Verification
+
+The reported v2.0.1 validation includes:
+
+- 115 automated tests passed with 92% coverage.
+- Debian 12 and Debian 13 CI validation.
+- Ubuntu 24.04 and Ubuntu 26.04 CI validation.
+- Debian 12 disposable-environment installation, unprivileged launch, upgrades and removal.
+- Read-only battery and external-power discovery on Pop!_OS 26.04 using a Lenovo IdeaPad Slim 3 14IRH8.
+- AppImage launch in extract-and-run mode.
+- Reproducible Debian package build.
+
+## Known limitations
+
+- Physical charging-mode transitions were not tested on the reference laptop.
+- Interactive PolicyKit authentication was not verified through a real hardware-control operation.
+- Adapter connection changes were exercised with simulated devices; the reference laptop's connected state was verified read-only.
+- Hardware capabilities depend on the kernel driver and firmware. No universal charging limit is promised.
+- Pop!_OS 24.04, other laptop models and additional compositor environments remain unverified.
+- Normal FUSE-mounted AppImage execution and full assistive-technology sessions remain unverified.
+- RPM and Arch packaging recipes are experimental. Flatpak and battery history are not included.
+
+## License
+
+Copyright (c) 2026 Md Shoaib Mahmud.
+
+Original project-owned code and artwork are distributed under the MIT License. Third-party components retain their own licenses and notices. The AppImage runtime sources and associated notices are provided separately.
+
+## Project links
+
+- Developer: https://shoaib.bd
+- Repository: https://github.com/mrshoaibxbd/lenovo-power-control-linux
+- Releases: https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases

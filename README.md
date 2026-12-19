@@ -1,100 +1,198 @@
 # Lenovo Power Control for Linux
 
-Monitor battery charge, power and estimated capacity health in a native GTK4 desktop app. On supported systems, choose a charging policy and check which mode the kernel actually reports afterward.
+Lenovo Power Control is a Linux desktop application for monitoring battery information and managing charging modes on compatible Lenovo laptops.
 
-**[Download v2.0.1](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/tag/v2.0.1)** · [Release history](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases) · [Hardware support](docs/hardware-support.md) · [Troubleshooting](docs/troubleshooting.md)
+The application uses UPower for battery telemetry and Linux power-supply interfaces for charging-mode discovery. Hardware controls are exposed only when the running kernel and firmware provide a supported interface.
 
-![Overview showing 76 percent charge, discharge time and battery health](docs/Overview.png)
+Project: [GitHub repository](https://github.com/mrshoaibxbd/lenovo-power-control-linux)  
+Latest release: [v2.0.1](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/latest)  
+Developer: [Md Shoaib Mahmud](https://shoaib.bd)
 
-| Capacity and cycles | Charging policy |
-| --- | --- |
-| ![Health page showing measured capacity above design](docs/Health.png) | ![Charging page with three choices and explicit Apply](docs/Charging.png) |
+## Features
 
-The screenshots show the application running with simulated measurements. [Dark appearance](docs/dark.png) is also available. Preferences can follow the system or select light or dark.
+- Battery percentage, charging state and power-source status.
+- Battery manufacturer, model and technology.
+- Current energy, full-charge capacity and design capacity.
+- Battery voltage and reported power rate.
+- Charge-cycle count and time estimates when available.
+- Capacity-based health calculation.
+- Dynamic discovery of supported charging modes.
+- Lenovo Conservation Mode support through the legacy driver interface.
+- External power connection indicator.
+- Hardware and system diagnostics.
+- System, light and dark appearance preferences.
 
-## What you can do
+The application remains useful for monitoring on systems that do not expose supported charging controls.
 
-- Switch between physical batteries and see state, energy, voltage, power rate and available time estimates.
-- Compare full-charge energy with design energy and check the reported cycle count.
-- Review the current charging policy before applying changes. Shared controllers are identified.
-- Inspect system and driver details, refresh discovery and preview a diagnostic report before copying it.
-- Use the dashboard even without charging controls. If UPower disconnects, a banner identifies the retained readings.
+## Battery health
+
+The application calculates the measured capacity ratio from the values reported by UPower:
+
+`Capacity ratio = (Full-charge energy / Design energy) × 100`
+
+The displayed health indicator is capped at 100%. Estimated capacity loss is calculated as the positive difference between 100% and the measured ratio.
+
+A measured ratio above 100% can result from battery manufacturing tolerances and firmware estimates. It does not establish the battery's complete physical condition or predict its remaining lifespan.
+
+## Charging-mode support
+
+Charging capabilities are discovered at runtime. The application does not assume that every Lenovo laptop exposes the same controls.
+
+Where supported, the Linux `charge_types` interface provides the available charging modes and identifies the active mode. A matching `charge_type` attribute is used for a mode change when available. The legacy Lenovo IdeaPad `conservation_mode` interface is supported as a fallback.
+
+Available modes depend on the laptop, kernel driver and firmware. Modes such as Fast, Standard and Long_Life are shown only when supported and validated by discovery.
+
+On the reference IdeaPad, Long_Life corresponds to the firmware's conservation charging policy. The firmware determines the charging limit; the application does not promise a universal 80% threshold.
+
+Only an explicit **Apply Changes** action requests administrator authentication. The GUI runs as the regular desktop user. A dedicated helper uses PolicyKit to authorize and validate a supported operation, then reads the hardware state back.
+
+Physical charging-mode transitions and interactive administrator authentication have not yet been verified on the reference laptop. See [hardware support](docs/hardware-support.md) and [testing](docs/testing.md).
 
 ## External power
 
-![Overview with a lightning bolt beside the connected status](docs/connected.png)
+A lightning indicator is shown when an external power source is confirmed through UPower or the read-only Linux power-supply interface.
 
-A small bolt beside **External power connected** means an external supply reports being online. The battery can be full or charging can be paused while the bolt is visible. The app follows UPower line-power `Online` notifications and checks mains and USB supply `type` and `online` files in Linux sysfs. A disconnected USB-C controller advertising PD capabilities does not count as a connected charger.
+The indicator reports connection status. It does not represent adapter output voltage, current or wattage. Battery voltage and battery power rate are battery-side measurements and must not be interpreted as adapter output.
 
-When UPower is unavailable, the read-only sysfs check continues every 30 seconds and on Refresh. When the two sources disagree, the bolt disappears and Diagnostics explains the uncertainty. No authentication is needed.
+## Requirements
 
-The reference IdeaPad mains device reports connection status only. **Voltage** measures the battery terminals. **Charging power** and **Discharge rate** describe energy entering or leaving the battery. They cannot establish adapter output voltage, current, wattage or total wall consumption. This app displays no estimated adapter measurements.
+The native Debian package declares its runtime dependencies. The application requires:
 
-## Window and releases
+- Linux with a supported desktop session.
+- Python 3.10 or later.
+- PyGObject.
+- GTK 4.8 or later.
+- libadwaita 1.2 or later.
+- UPower.
+- PolicyKit and a desktop authentication agent for charging-mode changes.
 
-The decorated window stays resizable and maximizable. F11 is consumed inside the app, and GTK fullscreen notifications trigger a request to return to windowed mode. A compositor may handle global shortcuts or enforce its own window rules. Fullscreen is never saved.
+Hardware-control availability is independent of the desktop toolkit and depends on the kernel driver and firmware.
 
-Use **View Releases** in the menu or About details to open [GitHub Releases](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases). Opening the link is optional. The app makes no automatic update requests or downloads.
+## Installation
 
-## Install the Debian package
+Download `lenovo-power-control_2.0.1-1_all.deb` and `SHA256SUMS` from the [v2.0.1 release](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/tag/v2.0.1).
 
-Target systems are Debian 12+, Ubuntu 24.04+ and Pop!_OS 24.04+. Check the [validation notes](docs/testing.md) for actual test scope. Driver and firmware support vary independently of distribution version.
-
-From the directory containing the verified Debian artifact and checksum list, run
+Verify the Debian package:
 
 ```sh
 grep '  lenovo-power-control_2.0.1-1_all.deb$' SHA256SUMS | sha256sum -c -
+```
+
+Install or upgrade:
+
+```sh
 sudo apt install ./lenovo-power-control_2.0.1-1_all.deb
+```
+
+Launch from the desktop application menu or run:
+
+```sh
 lenovo-power-control
 ```
 
-Open **Lenovo Power Control** from the desktop launcher as your normal user. APT resolves Python 3.10+, PyGObject with Cairo, GTK 4.8+, libadwaita 1.2+, UPower, PolicyKit and GSettings dependencies. A desktop authentication agent is needed for changes.
+Run the application as your regular desktop user. Administrator authentication is requested only when applying a supported charging-mode change.
 
-To uninstall, use `sudo apt remove lenovo-power-control`. Installation and removal leave charging policies and user preferences alone.
+To remove the application:
 
-### Portable frontend
+```sh
+sudo apt remove lenovo-power-control
+```
 
-On x86-64 Linux with the same Python, GTK, libadwaita, Cairo and UPower runtime dependencies, the AppImage runs with
+Package removal does not reset battery charging policies or delete per-user preferences.
+
+## AppImage
+
+The x86-64 AppImage provides a portable frontend but uses compatible host components, including Python, PyGObject, Cairo, GTK 4, libadwaita and UPower.
+
+The validated launch method is extract-and-run:
 
 ```sh
 chmod +x LenovoPowerControl-2.0.1-x86_64.AppImage
 ./LenovoPowerControl-2.0.1-x86_64.AppImage --appimage-extract-and-run
 ```
 
-The AppImage relies on the host runtime. Charging requires the trusted native helper and its PolicyKit action installed on the host. See [installation and other formats](docs/installation.md).
+Normal FUSE-mounted execution has not been verified.
 
-## Charging modes
+Full charging control requires the trusted host-installed helper and PolicyKit policy supplied by the native package. The AppImage does not embed or elevate a privileged helper.
 
-Linux drivers expose controls through sysfs. The application reads the supported list in `charge_types`, prefers a matching `charge_type` for a single mode change when available, and supports the Lenovo IdeaPad driver's legacy `conservation_mode` control. It never writes both interfaces for one request.
+## Compatibility and validation
 
-On the reference IdeaPad, **Fast** requests rapid charging, **Standard** requests normal charging and **Conservation** selects `Long_Life`. The firmware decides the charging limit. Enabling conservation need not discharge an already full battery. Other hardware can expose different modes. Unsupported configurations stay read-only.
+The v2.0.1 release was validated through the following checks:
 
-Only **Apply Changes** requests administrator authentication. The installed helper independently checks the target and supported modes, makes at most one write, then reads back the hardware state. [Security design](docs/security.md)
+| Environment | Validation |
+| --- | --- |
+| Pop!_OS 26.04, IdeaPad Slim 3 14IRH8 | Read-only live battery and external-power discovery; AppImage extract-and-run |
+| Debian 12 | Package installation, unprivileged launch, upgrades and removal in a disposable environment |
+| Debian 13 | CI build, tests and package validation |
+| Ubuntu 24.04 | CI build, tests and package validation |
+| Ubuntu 26.04 | CI build, tests and package validation |
 
-## How health is calculated
+The automated suite completed with 115 passing tests and 92% coverage.
 
-Measured capacity ratio is 100 × full-charge energy ÷ design energy. With 48.69 Wh full and 47 Wh design the ratio is 103.6%. The health gauge stops at 100% and estimated loss is 0%. Manufacturing tolerances and firmware estimates can explain the difference. This measurement cannot predict lifespan or establish physical battery safety.
+The following remain unverified:
+
+- Physical charging-mode transitions.
+- Interactive PolicyKit authentication in a real desktop session.
+- Pop!_OS 24.04.
+- Other laptop models and firmware combinations.
+- Compositor-wide fullscreen shortcuts.
+- Normal FUSE-mounted AppImage execution.
+- Native RPM and Arch package installation.
+- Full assistive-technology sessions.
+
+The RPM specification and Arch PKGBUILD are experimental packaging inputs, not validated native packages. Flatpak support is not implemented.
+
+## Security
+
+Battery monitoring and hardware discovery are read-only and do not require administrator privileges.
+
+Charging-mode changes use an application-specific PolicyKit action and a dedicated helper. The helper independently validates the controller and supported mode, performs a single requested write and verifies the observed state.
+
+The application does not run its graphical interface as root, use a general-purpose privileged shell, or change charging settings during installation, startup or removal.
+
+See [security documentation](docs/security.md).
 
 ## Development
 
-Use the distribution Python interpreter and GTK introspection packages. See [setup](CONTRIBUTING.md) for dependencies. In a checkout with the tools installed, run
+Use the distribution Python interpreter and matching GTK introspection packages.
+
+Development setup and dependencies are documented in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Run the test suite:
 
 ```sh
 tests/run --cov=lenovo_power_control --cov-branch
+```
+
+Build and validate:
+
+```sh
 meson setup build/meson --prefix=/usr
 meson compile -C build/meson
 tools/build-deb
 tools/validate
 ```
 
-The packaging script builds committed HEAD and places the Debian source package, binary package, checksums and Arch build recipe in `dist/v2.0.1/`. See [architecture](docs/architecture.md), [tests](docs/testing.md), [release procedure](docs/releasing.md) and [changelog](CHANGELOG.md).
+Additional documentation:
 
-## Project
-
-Created by **Md Shoaib Mahmud** · [Project repository](https://github.com/mrshoaibxbd/lenovo-power-control-linux) · [Developer website](https://shoaib.bd) · [View Releases](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases)
+- [Architecture](docs/architecture.md)
+- [Hardware support](docs/hardware-support.md)
+- [Installation](docs/installation.md)
+- [Testing](docs/testing.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [Third-party notices](docs/third-party.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 
-Copyright (c) 2026 Md Shoaib Mahmud. The [MIT License](LICENSE) covers original project code and artwork, including the new SVG icon. [Third-party notices](docs/third-party.md) explain the separate terms for external components and AppStream catalog metadata.
+Original project-owned source code, documentation, scripts, packaging files and original application artwork are distributed under the MIT License. See [LICENSE](LICENSE).
 
-This independent project is not affiliated with or endorsed by Lenovo.
+Third-party libraries, tools, runtime components and catalog metadata retain their respective licenses and notices. See [third-party notices](docs/third-party.md).
+
+Lenovo Power Control is an independent project and is not affiliated with or endorsed by Lenovo. Product names and trademarks belong to their respective owners.
+
+## Project
+
+Developer: [Md Shoaib Mahmud](https://shoaib.bd)  
+Repository: [mrshoaibxbd/lenovo-power-control-linux](https://github.com/mrshoaibxbd/lenovo-power-control-linux)  
+Releases: [GitHub Releases](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases)
