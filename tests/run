@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+mkdir -p build/config build/icons/hicolor/scalable/apps
+cp data/*.svg build/icons/hicolor/scalable/apps/
+glib-compile-schemas --strict --targetdir=build data
+export GSETTINGS_SCHEMA_DIR="$PWD/build" GSETTINGS_BACKEND=memory GSK_RENDERER=cairo GTK_A11Y=none GDK_BACKEND=x11
+export XDG_CONFIG_HOME="$PWD/build/config" XDG_DATA_DIRS="$PWD/build:/usr/share"
+exec xvfb-run -a dbus-run-session -- env LPC_PRIVATE_BUS=1 python3 -m pytest -q --disable-warnings "$@"

@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+test -x /usr/libexec/lenovo-power-control/lenovo-power-control-helper
+/usr/bin/python3 -IS -c 'import sys; sys.path.append("/usr/lib/python3/dist-packages"); from lenovo_power_control.privileged import transaction; assert transaction([])["status"]=="invalid"'
+export GSK_RENDERER=cairo GSETTINGS_BACKEND=memory GTK_A11Y=none GDK_BACKEND=x11
+xvfb-run -a dbus-run-session -- /usr/bin/python3 -I -c '
+from lenovo_power_control.application import Window,Adw,GLib,APP_ID
+app=Adw.Application(application_id=APP_ID)
+app.register(None)
+w=Window(app)
+w.present()
+loop=GLib.MainLoop()
+GLib.timeout_add(700,loop.quit)
+loop.run()
+assert w.get_mapped() and not w.auth.busy
+w.close()'
