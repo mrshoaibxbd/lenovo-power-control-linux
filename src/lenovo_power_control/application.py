@@ -319,7 +319,9 @@ class Window(Adw.ApplicationWindow):
             version=VERSION,
             website=WEBSITE,
             issue_url=URL + "/issues",
-            comments="Battery monitoring and charging controls for Linux. Redistribution license pending.",
+            license_type=Gtk.License.MIT_X11,
+            copyright="Copyright (c) 2026 Md Shoaib Mahmud",
+            comments="Independent battery monitoring and charging controls for Linux.",
         )
         for title, uri in LINKS.items():
             dialog.add_link(title, uri)

@@ -2,7 +2,7 @@
 
 Monitor battery charge, power and estimated capacity health in a native GTK4 desktop app. On supported systems, choose a charging policy and check which mode the kernel actually reports afterward.
 
-**2.0.1 is a review build.** Redistribution terms are awaiting the maintainer's decision. [Release history](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases) · [Hardware support](docs/hardware-support.md) · [Troubleshooting](docs/troubleshooting.md)
+**[Download v2.0.1](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases/tag/v2.0.1)** · [Release history](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases) · [Hardware support](docs/hardware-support.md) · [Troubleshooting](docs/troubleshooting.md)
 
 ![Overview showing 76 percent charge, discharge time and battery health](docs/Overview.png)
 
@@ -36,7 +36,7 @@ The decorated window stays resizable and maximizable. F11 is consumed inside the
 
 Use **View Releases** in the menu or About details to open [GitHub Releases](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases). Opening the link is optional. The app makes no automatic update requests or downloads.
 
-## Install a review package
+## Install the Debian package
 
 Target systems are Debian 12+, Ubuntu 24.04+ and Pop!_OS 24.04+. Check the [validation notes](docs/testing.md) for actual test scope. Driver and firmware support vary independently of distribution version.
 
@@ -54,7 +54,7 @@ To uninstall, use `sudo apt remove lenovo-power-control`. Installation and remov
 
 ### Portable frontend
 
-On x86-64 Linux with the same Python, GTK, libadwaita, Cairo and UPower runtime dependencies, the review AppImage runs with
+On x86-64 Linux with the same Python, GTK, libadwaita, Cairo and UPower runtime dependencies, the AppImage runs with
 
 ```sh
 chmod +x LenovoPowerControl-2.0.1-x86_64.AppImage
@@ -93,4 +93,8 @@ The packaging script builds committed HEAD and places the Debian source package,
 
 Created by **Md Shoaib Mahmud** · [Project repository](https://github.com/mrshoaibxbd/lenovo-power-control-linux) · [Developer website](https://shoaib.bd) · [View Releases](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases)
 
-No project license has been confirmed. Public redistribution of this build is pending explicit approval. The new icon is original vector artwork for this project.
+## License
+
+Copyright (c) 2026 Md Shoaib Mahmud. The [MIT License](LICENSE) covers original project code and artwork, including the new SVG icon. [Third-party notices](docs/third-party.md) explain the separate terms for external components and AppStream catalog metadata.
+
+This independent project is not affiliated with or endorsed by Lenovo.

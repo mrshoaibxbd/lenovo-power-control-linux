@@ -4,6 +4,8 @@
   <name>Lenovo Power Control</name>
   <summary>Monitor battery health and choose charging modes</summary>
   <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="bd.shoaib"><name>Md Shoaib Mahmud</name></developer>
   <description>
     <p>Inspect battery capacity, charge cycles and power readings from UPower. Compare measured full-charge energy to the original design capacity.</p>
     <p>Choose among charging policies exposed by supported Linux drivers and verify the result after authentication.</p>

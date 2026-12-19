@@ -1,6 +1,8 @@
 # Changelog
 
-## 2.0.1 — pending release
+## 2.0.1 — 2026-12-19
+
+- Adopt the MIT License for original project code and artwork.
 
 - Keep measurements, identifiers and diagnostic values on one line. Truncated values retain their original text for tooltips and accessibility.
 - Show a lightning bolt for confirmed external power and report source disagreements in Diagnostics.

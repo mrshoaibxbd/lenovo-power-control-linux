@@ -2,7 +2,7 @@ Name:           lenovo-power-control
 Version:        2.0.1
 Release:        1%{?dist}
 Summary:        Monitor batteries and manage supported charging modes
-License:        LicenseRef-Redistribution-Pending
+License:        MIT
 URL:            https://github.com/mrshoaibxbd/lenovo-power-control-linux
 Source0:        %{name}_%{version}.orig.tar.xz
 BuildArch:      noarch
@@ -27,7 +27,6 @@ Requires:       libadwaita >= 1.2
 
 %description
 A GTK desktop battery dashboard for UPower with authenticated charging controls.
-For maintainer review pending a redistribution license.
 
 %prep
 %autosetup -n %{name}-%{version}
@@ -45,6 +44,7 @@ glib-compile-schemas --strict --dry-run data
 grep -q '^#!/usr/bin/python3 -IS$' %{buildroot}/usr/libexec/%{name}/%{name}-helper
 
 %files
+%license LICENSE
 %doc README.md CHANGELOG.md SECURITY.md
 %{_bindir}/%{name}
 %{python3_sitelib}/lenovo_power_control/

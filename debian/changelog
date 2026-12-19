@@ -1,5 +1,6 @@
 lenovo-power-control (2.0.1-1) unstable; urgency=medium
 
+  * License original code and artwork under MIT and include DEP-5 terms.
   * Show external power from line devices and read-only sysfs observations.
   * Keep measurements on one line and reject fullscreen requests.
   * Add developer and release links.

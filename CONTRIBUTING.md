@@ -1,6 +1,6 @@
 # Contributing
 
-Use a feature branch. Keep changes focused and include regression tests, documentation and changelog entries. Redistribution and contribution licensing are awaiting maintainer confirmation.
+Use a feature branch. Keep changes focused and include regression tests, documentation and changelog entries. Contribute only material you can distribute under the [MIT License](LICENSE). Identify any third-party material and preserve its notices.
 
 ## Debian-family setup
 
