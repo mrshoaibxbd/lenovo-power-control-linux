@@ -1,0 +1,2 @@
+option('module_dir', type: 'string', value: '/usr/lib/python3/dist-packages',
+       description: 'Absolute trusted system Python package directory')

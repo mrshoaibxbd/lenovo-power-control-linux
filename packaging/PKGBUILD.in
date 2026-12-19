@@ -1,0 +1,28 @@
+pkgname=lenovo-power-control
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Monitor battery health and control supported charging modes"
+arch=('any')
+url='https://github.com/mrshoaibxbd/lenovo-power-control-linux'
+license=('LicenseRef-Redistribution-Pending')
+depends=('python>=3.10' 'python-gobject' 'python-cairo' 'gtk4>=4.8' 'libadwaita>=1.2' 'upower' 'polkit')
+makedepends=('meson' 'ninja' 'desktop-file-utils')
+source=("${url}/releases/download/v${pkgver}/${pkgname}_${pkgver}.orig.tar.xz")
+sha256sums=('@ARCHIVE_HASH@')
+
+build() {
+  local lib
+  lib=$(python -c 'import sysconfig;print(sysconfig.get_path("purelib"))')
+  arch-meson "$pkgname-$pkgver" build -Dmodule_dir="$lib"
+  meson compile -C build
+}
+
+check() {
+  desktop-file-validate "$pkgname-$pkgver"/data/*.desktop
+  glib-compile-schemas --strict --dry-run "$pkgname-$pkgver/data"
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  install -Dm644 "$pkgname-$pkgver/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

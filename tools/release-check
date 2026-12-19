@@ -1,0 +1,20 @@
+#!/bin/sh
+# Assemble local review files only. No remote operations or tag creation.
+set -eu
+git diff --quiet HEAD --
+ruff check src tests
+ruff format --check src tests
+tests/run --cov=lenovo_power_control --cov-branch
+tools/build-deb
+tools/validate
+if [ -n "${APPIMAGETOOL:-}" ]; then
+    packaging/build-appimage
+    cat dist/AppImage.sha256 >>dist/SHA256SUMS
+fi
+(cd dist && sha256sum -c SHA256SUMS)
+{
+    cat docs/release-notes.md
+    printf '\n## SHA-256\n\n```text\n'
+    cat dist/SHA256SUMS
+    printf '```\n'
+} > dist/RELEASE.md

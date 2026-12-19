@@ -17,3 +17,6 @@ tar -xf "$stage/debian.tar" -C "$stage/$prefix"
 (cd "$stage/$prefix" && dpkg-buildpackage -us -uc -sa)
 cp "$stage/"*.deb "$stage/"*.dsc "$stage/"*.tar.xz "$stage/"*.buildinfo "$stage/"*.changes dist/
 (cd dist && sha256sum "${base}_${version}_all.deb" "${base}_${upstream}.orig.tar.xz" "${base}_${version}.debian.tar.xz" "${base}_${version}.dsc" > SHA256SUMS && sha256sum -c SHA256SUMS)
+hash=$(sha256sum "dist/${base}_${upstream}.orig.tar.xz" | cut -d' ' -f1)
+sed "s/@ARCHIVE_HASH@/$hash/" "$stage/$prefix/packaging/PKGBUILD.in" >dist/PKGBUILD
+bash -n dist/PKGBUILD

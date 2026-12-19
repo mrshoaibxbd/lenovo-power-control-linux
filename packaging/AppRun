@@ -1,0 +1,14 @@
+#!/usr/bin/python3 -I
+"""Load the portable frontend with the distribution's GTK bindings."""
+import os
+from pathlib import Path
+import sys
+
+root = Path(__file__).resolve().parent
+share = root / "usr/share"
+os.environ["GSETTINGS_SCHEMA_DIR"] = str(share / "glib-2.0/schemas")
+os.environ["XDG_DATA_DIRS"] = str(share) + ":" + os.getenv("XDG_DATA_DIRS", "/usr/local/share:/usr/share")
+sys.path.insert(0, str(root / "usr/lib"))
+from lenovo_power_control.application import main
+
+raise SystemExit(main())
