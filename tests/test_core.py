@@ -229,7 +229,8 @@ def test_verification(tree, tmp_path, case, expected, monkeypatch):
             return {"BAT0": replace(c, active="Standard")}
         return {"BAT0": c}
 
-    def write(path, value):
+    def write(path, value, inode):
+        assert inode == c.inode
         writes.append((path, value))
         if case == "partial":
             raise OSError
@@ -267,3 +268,26 @@ def test_invalid_request(args):
 )
 def test_interpret(code, payload, phase):
     assert auth.interpret(code, payload, "Fast")[0].name == phase
+
+
+def test_target_replacement(tree, tmp_path):
+    p = tree()
+    before = hw.discover(tmp_path)["BAT0"]
+    (p / "charge_types").rename(p / "original")
+    (p / "charge_types").write_text("Fast Standard [Long_Life]")
+    after = hw.discover(tmp_path)["BAT0"]
+    assert after.identifier != before.identifier
+    with pytest.raises(OSError, match="replaced"):
+        write_once(after.target, "Standard", before.inode)
+    assert after.target.read_text() == "Fast Standard [Long_Life]"
+    after.target.chmod(0o444)
+    assert not hw.discover(tmp_path)["BAT0"].choices
+
+
+def test_thresholds(tree, tmp_path):
+    p = tree()
+    assert not hw.thresholds("Unmapped", tmp_path)
+    assert not hw.thresholds("BAT0", tmp_path)
+    (p / "charge_control_end_threshold").write_text("85")
+    (p / "charge_control_start_threshold").write_text("105")
+    assert hw.thresholds("BAT0", tmp_path) == {"Charge end threshold": "85%"}

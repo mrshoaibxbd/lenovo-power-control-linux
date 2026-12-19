@@ -38,6 +38,7 @@ class Controller:
     ideapad: bool
     legacy: str = ""
     error: str = ""
+    inode: int | None = None
 
     @property
     def choices(self):
@@ -101,13 +102,19 @@ def discover(root=SYS) -> dict[str, Controller]:
     for name, p in sorted(batteries.items()):
         ext = p / "extensions/ideapad_laptop"
         mapped = ext.resolve() if ext.is_symlink() else None
-        if mapped is None and len(batteries) == 1 and len(nodes) == 1:
+        if (
+            mapped is None
+            and len(batteries) == 1
+            and len(nodes) == 1
+            and not (p / "charge_types").exists()
+        ):
             mapped = next(iter(nodes))
         groups.setdefault(mapped, []).append(name)
     result = {}
     for node, names in groups.items():
         modern = [batteries[n] for n in names if (batteries[n] / "charge_types").exists()]
         legacy = node / "conservation_mode" if node in nodes else None
+        inode = None
         error = ""
         if node is not None and node not in nodes:
             error = "Unverified platform controller"
@@ -152,11 +159,32 @@ def discover(root=SYS) -> dict[str, Controller]:
                 error = error or "No supported charging interface"
             if target.is_symlink() or not target.resolve().is_relative_to(root / "devices"):
                 error = "Invalid charging interface"
+            elif not error:
+                inode = target.stat().st_ino
+                if not target.stat().st_mode & 0o200:
+                    error = "Read-only charging interface"
         except (ValueError, OSError, RuntimeError) as exc:
             error = f"Cannot read charging interface ({type(exc).__name__})"
         controller = Controller(
-            tuple(sorted(names)), target, modes, active, node in nodes, cross, error
+            tuple(sorted(names)), target, modes, active, node in nodes, cross, error, inode
         )
         for name in names:
             result[name] = controller
+    return result
+
+
+def thresholds(native, root=SYS):
+    """Numeric thresholds are independent read-only observations."""
+    name = match_native(native, root)
+    if not name:
+        return {}
+    result = {}
+    for side in ("start", "end"):
+        path = root / "class/power_supply" / name / f"charge_control_{side}_threshold"
+        try:
+            n = int(read(path))
+        except (OSError, ValueError):
+            continue
+        if 0 <= n <= 100:
+            result[f"Charge {side} threshold"] = f"{n}%"
     return result

@@ -23,6 +23,7 @@ def test_service_restart():
     names = [ROOT + "/devices/battery_BAT1", ROOT + "/devices/battery_BAT0"]
     paths = names[:1]
     events = []
+    state = 1
     xml = f"""<node>
     <interface name="{BUS}"><method name="EnumerateDevices"><arg type="ao" direction="out"/></method></interface>
     <interface name="{PROPS}"><method name="GetAll"><arg type="s" direction="in"/><arg type="a{{sv}}" direction="out"/></method></interface>
@@ -40,6 +41,7 @@ def test_service_restart():
             else {
                 "PowerSupply": GLib.Variant("b", True),
                 "Type": GLib.Variant("u", 2),
+                "State": GLib.Variant("u", state),
                 "IsPresent": GLib.Variant("b", True),
                 "ChargeCycles": GLib.Variant("i", -1),
                 "NativePath": GLib.Variant("s", path[-4:]),
@@ -62,6 +64,17 @@ def test_service_restart():
     try:
         wait(lambda: events and events[-1][0])
         assert len(events[-1][0]) == 1 and events[-1][1] is False
+        for state, expected in [(2, "Discharging"), (4, "Fully charged"), (0, "Unknown")]:
+            conn.emit_signal(
+                None,
+                names[0],
+                PROPS,
+                "PropertiesChanged",
+                GLib.Variant(
+                    "(sa{sv}as)", (BUS + ".Device", {"State": GLib.Variant("u", state)}, [])
+                ),
+            )
+            wait(lambda expected=expected: events[-1][0][0].state == expected)
         paths.append(names[1])
         conn.emit_signal(None, ROOT, BUS, "DeviceAdded", GLib.Variant("(o)", (names[1],)))
         wait(lambda: len(events[-1][0]) == 2)

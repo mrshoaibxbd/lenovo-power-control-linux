@@ -1,6 +1,7 @@
 import os
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -27,6 +28,8 @@ class Fake:
         self.requests += 1
         self.busy = True
         callback(ui.Phase.AUTH, "")
+        if self.result == ui.Phase.SUCCESS:
+            self.controllers["BAT1"] = replace(c, active=mode, legacy="Disabled")
         self.busy = False
         callback(self.result, "Simulated result")
 
@@ -49,6 +52,7 @@ def capture(name):
 @pytest.mark.skipif(not os.getenv("DISPLAY"), reason="Run with xvfb-run")
 def test_dashboard(monkeypatch):
     monkeypatch.setattr(ui, "available", lambda: True)
+    monkeypatch.setattr(ui, "thresholds", lambda _: {})
     app = ui.Adw.Application(application_id="org.example.PowerTest")
     app.register(None)
     auth = Fake()
@@ -62,6 +66,7 @@ def test_dashboard(monkeypatch):
             "Enabled",
         )
     }
+    auth.controllers = ctrls
     window = ui.Window(app, Fake, lambda: ctrls, auth, lambda _: "BAT1")
     window.present()
     window.update([], False)
@@ -99,7 +104,13 @@ def test_dashboard(monkeypatch):
         w
         for w in ui.Gtk.Window.list_toplevels()
         if w.get_transient_for() == window and w.get_visible()
-    ).close()
+    ).response("copy")
+    copied = []
+    window.get_clipboard().read_text_async(
+        None, lambda clip, res: copied.append(clip.read_text_finish(res))
+    )
+    settle()
+    assert copied and "Battery 1" in copied[0] and "Sunwoda" not in copied[0]
     for name in ("preferences", "about"):
         getattr(window, name)()
         settle()
@@ -111,6 +122,7 @@ def test_dashboard(monkeypatch):
         ).close()
     window.stack.set_visible_child_name("Overview")
     window.theme(2)
+    assert ui.Adw.StyleManager.get_default().get_dark()
     capture("dark")
     window.set_default_size(380, 700)
     settle()
@@ -128,6 +140,7 @@ def test_dashboard(monkeypatch):
         assert window.apply.get_sensitive()
         window.apply.emit("clicked")
         assert window.phase == status and not window.pending
+    assert window.current.active == "Standard"
     window.update(None, None)
     assert window.devices and window.notice.get_visible()
     ctrls.clear()

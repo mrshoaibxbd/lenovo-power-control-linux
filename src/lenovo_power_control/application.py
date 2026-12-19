@@ -3,6 +3,8 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 import logging
+import os
+import sys
 from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
@@ -10,7 +12,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 from . import APP_ID, NAME, VERSION
 from .authorization import Authorization, Phase, available
 from .diagnostics import report
-from .hardware import discover, match_native
+from .hardware import discover, match_native, thresholds
 from .health import capacity
 from .upower import Monitor
 
@@ -247,9 +249,14 @@ class Window(Adw.ApplicationWindow):
             self.online = online
             if [b.path for b in devices] != [b.path for b in self.devices]:
                 self.switching = True
+                previous = self.selector.get_selected()
+                selected = self.devices[previous].path if previous < len(self.devices) else None
                 self.selector.set_model(
                     Gtk.StringList.new([Path(b.native or b.path).name for b in devices])
                 )
+                for index, battery in enumerate(devices):
+                    if battery.path == selected:
+                        self.selector.set_selected(index)
                 self.selector.set_visible(len(devices) > 1)
                 self.switching = False
                 self.pending = None
@@ -288,6 +295,12 @@ class Window(Adw.ApplicationWindow):
             self.pending = None
             if self.phase == Phase.PENDING:
                 self.phase = Phase.READY
+        if self.phase == Phase.SUCCESS and (
+            not c or c.error or (c.batteries, c.active) != self.request
+        ):
+            self.phase = Phase.UNKNOWN
+            self.last = "The charging state changed since verification. Review the current mode."
+            self.diagnostics()
         self.current = c
         if not b:
             self.charge_view = None
@@ -308,7 +321,7 @@ class Window(Adw.ApplicationWindow):
         panel = hero(connection, b.percent, b.state)
         if estimate := duration(b):
             panel.append(label(estimate))
-        mode = c.label(c.active) if c else "Unavailable"
+        mode = c.label(c.active) if c and not c.error else "Unavailable"
         badge = label("Charging mode  ·  " + mode, "pill-label")
         badge.set_halign(Gtk.Align.CENTER)
         panel.append(badge)
@@ -337,6 +350,7 @@ class Window(Adw.ApplicationWindow):
                 {
                     "Battery": b.vendor + " · " + b.model,
                     "Stored energy": value(b.energy, " Wh", 2),
+                    **thresholds(b.native),
                     "Voltage": value(b.voltage, " V", 3),
                     {"Charging": "Charging power", "Discharging": "Discharge rate"}.get(
                         b.state, "Battery power"
@@ -384,6 +398,8 @@ class Window(Adw.ApplicationWindow):
         page = self.clear("Charging")
         c = self.current
         if not c or len(c.choices) < 2:
+            if self.phase in (Phase.FAILED, Phase.CANCEL, Phase.UNKNOWN):
+                page.append(label(self.last, "heading"))
             page.append(
                 Adw.StatusPage(
                     icon_name="battery-symbolic",
@@ -519,6 +535,9 @@ class Window(Adw.ApplicationWindow):
 
 
 def main():
+    if os.geteuid() == 0:
+        print("Start Lenovo Power Control as a regular desktop user.", file=sys.stderr)
+        return 1
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     app = Adw.Application(application_id=APP_ID)
 
