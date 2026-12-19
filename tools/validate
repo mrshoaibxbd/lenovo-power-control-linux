@@ -1,0 +1,23 @@
+#!/bin/sh
+set -eu
+desktop-file-validate data/*.desktop
+appstreamcli validate --no-net data/*.metainfo.xml
+glib-compile-schemas --strict --dry-run data
+python3 - <<'PY'
+from pathlib import Path
+import xml.etree.ElementTree as ET
+p = ET.parse(next(Path("data").glob("*.policy")))
+assert p.findtext("action/defaults/allow_active")=="auth_admin"
+assert p.findtext("action/defaults/allow_any")=="no"
+assert p.findtext("action/defaults/allow_inactive")=="no"
+assert p.findtext("action/annotate[@key='org.freedesktop.policykit.exec.path']")=="/usr/libexec/lenovo-power-control/lenovo-power-control-helper"
+ET.parse(next(Path("data").glob("*.svg")))
+PY
+pkg=dist/lenovo-power-control_2.0.0-1_all.deb
+dpkg-deb --info "$pkg"
+dpkg-deb --contents "$pkg" >build/contents
+grep -E '^-rwxr-xr-x root/root .*usr/libexec/lenovo-power-control/lenovo-power-control-helper$' build/contents
+for path in bin/lenovo-power-control lib/python3/dist-packages/lenovo_power_control/application.py share/applications/ share/icons/hicolor/ share/glib-2.0/schemas/ share/polkit-1/actions/ share/metainfo/; do
+    grep -q "usr/$path" build/contents
+done
+lintian "$pkg"

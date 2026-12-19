@@ -1,0 +1,19 @@
+#!/bin/sh
+# Build a committed revision under an isolated staging directory.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+version=$(dpkg-parsechangelog -S Version)
+upstream=${version%-*}
+base=lenovo-power-control
+prefix=$base-$upstream
+mkdir -p build dist
+stage=$(mktemp -d "$PWD/build/package.XXXXXX")
+export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+git archive --prefix="$prefix/" HEAD -- . ':!debian' ':!packaging/PKGBUILD' > "$stage/upstream.tar"
+tar -xf "$stage/upstream.tar" -C "$stage"
+xz -c "$stage/upstream.tar" > "$stage/${base}_${upstream}.orig.tar.xz"
+git archive HEAD debian > "$stage/debian.tar"
+tar -xf "$stage/debian.tar" -C "$stage/$prefix"
+(cd "$stage/$prefix" && dpkg-buildpackage -us -uc -sa)
+cp "$stage/"*.deb "$stage/"*.dsc "$stage/"*.tar.xz "$stage/"*.buildinfo "$stage/"*.changes dist/
+(cd dist && sha256sum "${base}_${version}_all.deb" "${base}_${upstream}.orig.tar.xz" "${base}_${version}.debian.tar.xz" "${base}_${version}.dsc" > SHA256SUMS && sha256sum -c SHA256SUMS)
