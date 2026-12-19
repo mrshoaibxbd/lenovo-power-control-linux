@@ -21,7 +21,9 @@ def wait(predicate):
 def test_service_restart():
     conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     names = [ROOT + "/devices/battery_BAT1", ROOT + "/devices/battery_BAT0"]
-    paths = names[:1]
+    line = ROOT + "/devices/line_power_Dock"
+    online = False
+    paths = names[:1] + [line]
     events = []
     state = 1
     xml = f"""<node>
@@ -34,6 +36,10 @@ def test_service_restart():
             invocation.return_value(
                 GLib.Variant("(ao)", (paths + [ROOT + "/devices/DisplayDevice"],))
             )
+            return
+        if path == line:
+            data = {"Type": GLib.Variant("u", 1), "Online": GLib.Variant("b", online)}
+            invocation.return_value(GLib.Variant("(a{sv})", (data,)))
             return
         data = (
             {"OnBattery": GLib.Variant("b", True)}
@@ -52,7 +58,7 @@ def test_service_restart():
     info = Gio.DBusNodeInfo.new_for_xml(xml)
     ids = [
         conn.register_object(path, face, respond, None, None)
-        for path in [ROOT, *names]
+        for path in [ROOT, line, *names]
         for face in info.interfaces
     ]
 
@@ -64,6 +70,17 @@ def test_service_restart():
     try:
         wait(lambda: events and events[-1][0])
         assert len(events[-1][0]) == 1 and events[-1][1] is False
+        for online in (True, False):
+            conn.emit_signal(
+                None,
+                line,
+                PROPS,
+                "PropertiesChanged",
+                GLib.Variant(
+                    "(sa{sv}as)", (BUS + ".Device", {"Online": GLib.Variant("b", online)}, [])
+                ),
+            )
+            wait(lambda expected=online: events[-1][1] is expected)
         for state, expected in [(2, "Discharging"), (4, "Fully charged"), (0, "Unknown")]:
             conn.emit_signal(
                 None,

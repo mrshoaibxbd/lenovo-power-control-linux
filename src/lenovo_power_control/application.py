@@ -7,16 +7,20 @@ import os
 import sys
 from pathlib import Path
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from . import APP_ID, NAME, VERSION
 from .authorization import Authorization, Phase, available
 from .diagnostics import report
 from .hardware import discover, match_native, thresholds
 from .health import capacity
+from .power import resolve_power, sysfs_online
 from .upower import Monitor
 
 URL = "https://github.com/mrshoaibxbd/lenovo-power-control-linux"
+WEBSITE = "https://shoaib.bd"
+LINKS = {"Project repository": URL, "View Releases": URL + "/releases"}
+CONNECTED = "External power connected"
 DESCRIPTIONS = {
     "Fast": "Request rapid charging when operating conditions allow.",
     "Standard": "Use the normal charging policy.",
@@ -54,16 +58,78 @@ def duration(b):
     )
 
 
+def value_label(text, *classes):
+    detail = Gtk.Label(
+        label=text,
+        xalign=1,
+        single_line_mode=True,
+        wrap=False,
+        ellipsize=Pango.EllipsizeMode.END,
+        has_tooltip=True,
+        css_classes=list(classes),
+    )
+    detail.update_property([Gtk.AccessibleProperty.LABEL], [text])
+    detail.connect("query-tooltip", value_tooltip)
+    return detail
+
+
+def value_tooltip(widget, _x, _y, _keyboard, tooltip):
+    if not widget.get_layout().is_ellipsized():
+        return False
+    tooltip.set_text(widget.get_text())
+    return True
+
+
+def power_heading(online):
+    row = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER)
+    if online is True:
+        bolt = Gtk.DrawingArea(
+            content_width=16,
+            content_height=18,
+            valign=Gtk.Align.CENTER,
+            tooltip_text=CONNECTED,
+            accessible_role=Gtk.AccessibleRole.IMG,
+        )
+        bolt.update_property([Gtk.AccessibleProperty.LABEL], [CONNECTED])
+        bolt.set_draw_func(draw_bolt)
+        row.append(bolt)
+    row.append(
+        label(
+            {True: CONNECTED, False: "On battery", None: "Power source unknown"}[online], "heading"
+        )
+    )
+    return row
+
+
+def draw_bolt(widget, cr, _width, _height):
+    color = widget.get_style_context().get_color()
+    cr.set_source_rgba(color.red, color.green, color.blue, color.alpha)
+    cr.move_to(10, 1)
+    for point in [(2, 10), (7, 10), (6, 17), (14, 7), (9, 7)]:
+        cr.line_to(*point)
+    cr.close_path()
+    cr.fill()
+
+
+def block_fullscreen_key(_controller, keyval, _keycode, _state):
+    return keyval == Gdk.KEY_F11
+
+
+def reject_fullscreen(window, _spec):
+    if not window.is_fullscreen():
+        window.leaving_fullscreen = False
+    elif not window.leaving_fullscreen:
+        window.leaving_fullscreen = True
+        window.unfullscreen()
+
+
 def group(title, items):
     section = Adw.PreferencesGroup(title=title)
     for key, text in items.items():
         row = Adw.ActionRow(title=GLib.markup_escape_text(key))
-        detail = label(text, "dim-label")
-        detail.set_max_width_chars(22)
-        detail.set_width_chars(min(12, len(text)))
-        detail.set_xalign(1)
-        detail.set_wrap_mode(2)
-        detail.set_justify(Gtk.Justification.RIGHT)
+        detail = value_label(text, "dim-label")
+        detail.set_width_chars(min(11, len(text) + 2))
+        detail.set_hexpand(True)
         row.add_suffix(detail)
         section.add(row)
     return section
@@ -98,7 +164,7 @@ def gauge(percent):
 
 def hero(title, percent, caption):
     box = column(6, "hero")
-    box.append(label(title, "heading"))
+    box.append(label(title, "heading") if isinstance(title, str) else title)
     box.append(label(value(percent, "%", 0) if percent is not None else "—", "reading"))
     box.append(gauge(percent))
     box.append(label(caption, "title-3"))
@@ -106,8 +172,24 @@ def hero(title, percent, caption):
 
 
 class Window(Adw.ApplicationWindow):
-    def __init__(self, app, monitor=Monitor, scan=discover, auth=None, match=match_native):
+    def __init__(
+        self,
+        app,
+        monitor=Monitor,
+        scan=discover,
+        auth=None,
+        match=match_native,
+        read_power=sysfs_online,
+    ):
         super().__init__(application=app, title=NAME, default_width=812, default_height=700)
+        self.leaving_fullscreen = False
+        self.connect("notify::fullscreened", reject_fullscreen)
+        keys = Gtk.EventControllerKey()
+        keys.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        keys.connect("key-pressed", block_fullscreen_key)
+        self.add_controller(keys)
+        self.read_power = read_power
+        self.power_source = "Checking"
         self.scan = scan
         self.match = match
         self.switching = False
@@ -151,11 +233,15 @@ class Window(Adw.ApplicationWindow):
         title = Adw.ViewSwitcherTitle(stack=self.stack, title=NAME)
         header.set_title_widget(title)
         menu = Gio.Menu()
-        for name, callback in [("Preferences", self.preferences), ("About", self.about)]:
-            action = Gio.SimpleAction.new(name.lower(), None)
+        for name, callback in [
+            ("Preferences", self.preferences),
+            ("View Releases", self.releases),
+            ("About", self.about),
+        ]:
+            action = Gio.SimpleAction.new(name.lower().replace(" ", "-"), None)
             action.connect("activate", lambda *_, cb=callback: cb())
             self.add_action(action)
-            menu.append(name, "win." + name.lower())
+            menu.append(name, "win." + action.get_name())
         header.pack_end(
             Gtk.MenuButton(
                 icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Main menu"
@@ -220,6 +306,9 @@ class Window(Adw.ApplicationWindow):
         dialog.add(page)
         dialog.present()
 
+    def releases(self):
+        Gtk.show_uri(self, LINKS["View Releases"], Gdk.CURRENT_TIME)
+
     def about(self):
         dialog = Adw.AboutWindow(
             transient_for=self,
@@ -228,10 +317,12 @@ class Window(Adw.ApplicationWindow):
             application_icon=APP_ID,
             developer_name="Md Shoaib Mahmud",
             version=VERSION,
-            website=URL,
+            website=WEBSITE,
             issue_url=URL + "/issues",
             comments="Battery monitoring and charging controls for Linux. Redistribution license pending.",
         )
+        for title, uri in LINKS.items():
+            dialog.add_link(title, uri)
         dialog.add_acknowledgement_section(
             "Built with", ["GTK", "libadwaita", "UPower", "PyGObject"]
         )
@@ -244,9 +335,9 @@ class Window(Adw.ApplicationWindow):
             self.render()
 
     def update(self, devices, online):
+        self.online, self.power_source = resolve_power(online, self.read_power())
         if devices is not None:
             self.status = "Connected"
-            self.online = online
             if [b.path for b in devices] != [b.path for b in self.devices]:
                 self.switching = True
                 previous = self.selector.get_selected()
@@ -305,7 +396,10 @@ class Window(Adw.ApplicationWindow):
         if not b:
             self.charge_view = None
             for name in ["Overview", "Health", "Charging"]:
-                self.clear(name).append(
+                page = self.clear(name)
+                if name == "Overview" and self.online is True:
+                    page.append(power_heading(self.online))
+                page.append(
                     Adw.StatusPage(
                         title="No battery detected" if connected else self.status,
                         icon_name="battery-missing-symbolic",
@@ -315,10 +409,7 @@ class Window(Adw.ApplicationWindow):
             return
         h = capacity(b.full, b.design)
         overview = self.clear("Overview")
-        connection = {True: "External power", False: "On battery", None: "Power source unknown"}[
-            self.online
-        ]
-        panel = hero(connection, b.percent, b.state)
+        panel = hero(power_heading(self.online), b.percent, b.state)
         if estimate := duration(b):
             panel.append(label(estimate))
         mode = c.label(c.active) if c and not c.error else "Unavailable"
@@ -340,7 +431,10 @@ class Window(Adw.ApplicationWindow):
             ("Charge cycles", value(b.cycles, "", 0)),
         ]:
             tile = column(5, "card", "metric")
-            tile.append(label(number, "figure"))
+            reading = value_label(number, "figure")
+            reading.set_xalign(0.5)
+            reading.set_width_chars(min(8, len(number) + 1))
+            tile.append(reading)
             tile.append(label(key, "dim-label"))
             metrics.append(tile)
         overview.append(metrics)
@@ -511,6 +605,10 @@ class Window(Adw.ApplicationWindow):
         rows = report(
             self.devices, self.controllers, self.status, self.last, self.polkit, self.match
         )
+        rows["External power"] = {True: "Connected", False: "Disconnected", None: "Unknown"}[
+            self.online
+        ]
+        rows["Power detection"] = self.power_source
         if getattr(self, "rows", None) == rows:
             return
         self.rows = rows
@@ -525,7 +623,14 @@ class Window(Adw.ApplicationWindow):
 
     def preview(self, *_):
         text = "\n".join(f"{k}: {v}" for k, v in self.rows.items())
-        dialog = Adw.MessageDialog(transient_for=self, heading="Copy diagnostics?", body=text)
+        preview = Gtk.ScrolledWindow(
+            min_content_height=230,
+            hscrollbar_policy=Gtk.PolicyType.NEVER,
+            child=group("", self.rows),
+        )
+        dialog = Adw.MessageDialog(
+            transient_for=self, heading="Copy diagnostics?", extra_child=preview
+        )
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("copy", "Copy")
         dialog.connect(

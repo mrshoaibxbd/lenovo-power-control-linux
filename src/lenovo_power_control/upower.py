@@ -81,6 +81,14 @@ def parse(path, p):
     )
 
 
+def line_online(props, previous=None):
+    """A single confirmed online line supply is sufficient."""
+    reading = props.get("Online")
+    if props.get("Type") == 1 and isinstance(reading, bool):
+        return previous or reading
+    return previous
+
+
 class Monitor:
     def __init__(self, callback, bus=Gio.BusType.SYSTEM):
         self.callback = callback
@@ -130,6 +138,7 @@ class Monitor:
 
     def refresh(self):
         if not self.conn:
+            self.callback(None, None)
             return True
         if self.busy:
             self.pending = True
@@ -142,7 +151,7 @@ class Monitor:
 
         def finish(ok):
             self.busy = False
-            self.callback(batteries if ok else None, online)
+            self.callback(batteries if ok else None, online if ok else None)
             if self.pending:
                 self.refresh()
 
@@ -162,7 +171,7 @@ class Monitor:
             )
 
         def enumerated(paths):
-            todo = iter([ROOT] + [p for p in paths if not p.endswith("/DisplayDevice")])
+            todo = (p for p in paths if not p.endswith("/DisplayDevice"))
 
             def advance():
                 path = next(todo, None)
@@ -172,9 +181,8 @@ class Monitor:
 
                 def receive(props):
                     nonlocal online
-                    if path == ROOT:
-                        if "OnBattery" in props:
-                            online = not props["OnBattery"]
+                    if props.get("Type") == 1:
+                        online = line_online(props, online)
                     elif battery := parse(path, props):
                         batteries.append(battery)
                     advance()
@@ -183,7 +191,7 @@ class Monitor:
                     path,
                     PROPS,
                     "GetAll",
-                    GLib.Variant("(s)", (BUS if path == ROOT else DEVICE,)),
+                    GLib.Variant("(s)", (DEVICE,)),
                     receive,
                 )
 

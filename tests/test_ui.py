@@ -49,7 +49,7 @@ def capture(name):
         )
 
 
-@pytest.mark.skipif(not os.getenv("DISPLAY"), reason="Run with xvfb-run")
+@pytest.mark.skipif(ui.Gdk.Display.get_default() is None, reason="Run with xvfb-run")
 def test_dashboard(monkeypatch):
     monkeypatch.setattr(ui, "available", lambda: True)
     monkeypatch.setattr(ui, "thresholds", lambda _: {})
@@ -67,7 +67,7 @@ def test_dashboard(monkeypatch):
         )
     }
     auth.controllers = ctrls
-    window = ui.Window(app, Fake, lambda: ctrls, auth, lambda _: "BAT1")
+    window = ui.Window(app, Fake, lambda: ctrls, auth, lambda _: "BAT1", read_power=lambda: None)
     window.present()
     window.update([], False)
     assert not window.devices
@@ -98,13 +98,19 @@ def test_dashboard(monkeypatch):
         window.stack.set_visible_child_name(name)
         assert window.stack.get_visible_child_name() == name
         capture(name)
+    window.stack.set_visible_child_name("Overview")
+    window.update([replace(b, state="Fully charged", percent=100, energy=b.full, rate=0)], True)
+    capture("connected")
+    window.update([b], False)
     window.preview()
     settle()
-    next(
+    preview = next(
         w
         for w in ui.Gtk.Window.list_toplevels()
         if w.get_transient_for() == window and w.get_visible()
-    ).response("copy")
+    )
+    preview.response("copy")
+    preview.close()
     copied = []
     window.get_clipboard().read_text_async(
         None, lambda clip, res: copied.append(clip.read_text_finish(res))
@@ -127,6 +133,11 @@ def test_dashboard(monkeypatch):
     window.set_default_size(380, 700)
     settle()
     capture("narrow")
+    window.stack.set_visible_child_name("Health")
+    settle()
+    assert window.get_width() <= 400
+    capture("narrow-health")
+    window.stack.set_visible_child_name("Overview")
     window.get_settings().set_property("gtk-font-name", "Sans 16")
     capture("large")
     window.stack.set_visible_child_name("Charging")
