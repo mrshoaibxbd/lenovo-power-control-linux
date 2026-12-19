@@ -13,7 +13,7 @@ assert p.findtext("action/defaults/allow_inactive")=="no"
 assert p.findtext("action/annotate[@key='org.freedesktop.policykit.exec.path']")=="/usr/libexec/lenovo-power-control/lenovo-power-control-helper"
 ET.parse(next(Path("data").glob("*.svg")))
 PY
-pkg=dist/lenovo-power-control_2.0.0-1_all.deb
+pkg=dist/v2.0.1/lenovo-power-control_2.0.1-1_all.deb
 dpkg-deb --info "$pkg"
 dpkg-deb --contents "$pkg" >build/contents
 grep -E '^-rwxr-xr-x root/root .*usr/libexec/lenovo-power-control/lenovo-power-control-helper$' build/contents
@@ -23,7 +23,7 @@ done
 lintian "$pkg"
 # Rebuild the source artifact as a downstream builder would, without Git.
 stage=$(mktemp -d "$PWD/build/rebuild.XXXXXX")
-dpkg-source -x dist/lenovo-power-control_2.0.0-1.dsc "$stage/src"
+dpkg-source -x dist/v2.0.1/lenovo-power-control_2.0.1-1.dsc "$stage/src"
 (cd "$stage/src" && dpkg-buildpackage -us -uc -b)
 cmp "$pkg" "$stage/$(basename "$pkg")"
 echo "Debian source rebuild is byte-identical"

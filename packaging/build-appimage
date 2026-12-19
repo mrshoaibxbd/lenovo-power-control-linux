@@ -18,6 +18,9 @@ cp data/*.desktop data/*.svg "$dir"
 cp data/*.svg "$dir/usr/share/icons/hicolor/scalable/apps/"
 ln -s "$id.svg" "$dir/.DirIcon"
 install -m755 packaging/AppRun "$dir/AppRun"
-export ARCH=x86_64 VERSION=2.0.0
-"$APPIMAGETOOL" --appimage-extract-and-run --runtime-file "$RUNTIME" "$dir" "dist/LenovoPowerControl-$VERSION-$ARCH.AppImage"
-(cd dist && sha256sum "LenovoPowerControl-$VERSION-$ARCH.AppImage" >AppImage.sha256)
+export ARCH=x86_64 VERSION=2.0.1
+out="dist/v$VERSION"
+mkdir -p "$out"
+"$APPIMAGETOOL" --appimage-extract-and-run --runtime-file "$RUNTIME" "$dir" "$out/LenovoPowerControl-$VERSION-$ARCH.AppImage"
+cp "$out/LenovoPowerControl-$VERSION-$ARCH.AppImage" dist/
+(cd "$out" && sha256sum "LenovoPowerControl-$VERSION-$ARCH.AppImage" >AppImage.sha256)

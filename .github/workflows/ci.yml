@@ -44,7 +44,7 @@ jobs:
           tools/validate
       - name: Install, launch and purge in container
         run: |
-          apt-get -y --no-install-recommends install ./dist/*.deb
+          apt-get -y --no-install-recommends install ./dist/v2.0.1/*.deb
           runuser -u nobody -- env HOME=/tmp "$PWD/debian/tests/smoke-test"
           apt-get purge -y lenovo-power-control
           test ! -e /usr/bin/lenovo-power-control
@@ -52,5 +52,5 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: review-${{ matrix.name }}
-          path: dist/
+          path: dist/v2.0.1/
           if-no-files-found: error

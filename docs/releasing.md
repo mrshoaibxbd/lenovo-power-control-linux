@@ -2,9 +2,9 @@
 
 1. Confirm project licensing, attribution, catalog metadata terms, artwork and any bundled runtime obligations. No public release is authorized while terms are unresolved.
 2. Check the application, Meson, AppStream, Debian changelog, RPM and Arch versions. Review release notes and upgrade behavior.
-3. Use a clean committed checkout with the quality tools on PATH. Run `tools/release-check`. It runs tests, builds a Debian source and binary package from HEAD, validates metadata, generates a checksummed Arch recipe and assembles dist/RELEASE.md. No publication occurs.
-4. Review lintian output and inspect `dpkg-deb -c dist/*.deb`. Ensure the root-owned helper retains its isolated interpreter flags. Verify a clean installation, unprivileged GUI launch, upgrade and purge in disposable environments.
-5. Confirm matching CI results. Verify `(cd dist && sha256sum -c SHA256SUMS)`. If a signing identity is explicitly configured, detach-sign the final checksum list. Do not treat an unsigned list as proof of origin.
+3. Use a clean committed checkout with the quality tools on PATH. Run `tools/release-check`. It runs tests, builds a Debian source and binary package from HEAD, validates metadata, generates a checksummed Arch recipe and assembles dist/v2.0.1/RELEASE.md. No publication occurs.
+4. Review lintian output and inspect `dpkg-deb -c dist/v2.0.1/*.deb`. Ensure the root-owned helper retains its isolated interpreter flags. Verify a clean installation, unprivileged GUI launch, upgrade and purge in disposable environments.
+5. Confirm matching CI results. Verify `(cd dist/v2.0.1 && sha256sum -c SHA256SUMS)`. If a signing identity is explicitly configured, detach-sign the final checksum list. Do not treat an unsigned list as proof of origin.
 6. Check GitHub for existing drafts and tags. Use a draft against the verified commit for review. Publish only after resolving release gates and checking the exact artifact hashes. Never move historical tags.
 
 ## Optional x86-64 AppImage

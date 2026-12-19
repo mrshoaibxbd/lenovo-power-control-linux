@@ -1,6 +1,14 @@
 # Changelog
 
-## 2.0.0 — pending release
+## 2.0.1 — pending release
+
+- Keep measurements, identifiers and diagnostic values on one line. Truncated values retain their original text for tooltips and accessibility.
+- Show a lightning bolt for confirmed external power and report source disagreements in Diagnostics.
+- Keep normal resizing and maximizing while rejecting fullscreen requests.
+- Link to the developer website, source repository and GitHub Releases from About.
+- Separate review artifacts by version to preserve earlier drafts.
+
+## 2.0.0 — unpublished draft
 
 ### Added
 

@@ -7,14 +7,15 @@ ruff format --check src tests
 tests/run --cov=lenovo_power_control --cov-branch
 tools/build-deb
 tools/validate
+out=dist/v2.0.1
 if [ -n "${APPIMAGETOOL:-}" ]; then
     packaging/build-appimage
-    cat dist/AppImage.sha256 >>dist/SHA256SUMS
+    cat "$out/AppImage.sha256" >>"$out/SHA256SUMS"
 fi
-(cd dist && sha256sum -c SHA256SUMS)
+(cd "$out" && sha256sum PKGBUILD >> SHA256SUMS && sha256sum -c SHA256SUMS)
 {
     cat docs/release-notes.md
     printf '\n## SHA-256\n\n```text\n'
-    cat dist/SHA256SUMS
+    cat "$out/SHA256SUMS"
     printf '```\n'
-} > dist/RELEASE.md
+} > "$out/RELEASE.md"

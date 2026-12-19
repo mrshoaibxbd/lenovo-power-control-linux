@@ -6,7 +6,8 @@ version=$(dpkg-parsechangelog -S Version)
 upstream=${version%-*}
 base=lenovo-power-control
 prefix=$base-$upstream
-mkdir -p build dist
+out="dist/v$upstream"
+mkdir -p build "$out"
 stage=$(mktemp -d "$PWD/build/package.XXXXXX")
 export SOURCE_DATE_EPOCH=$(dpkg-parsechangelog -S Timestamp)
 git archive --prefix="$prefix/" HEAD -- . ':!debian' ':!packaging/PKGBUILD' > "$stage/upstream.tar"
@@ -15,8 +16,9 @@ xz -c "$stage/upstream.tar" > "$stage/${base}_${upstream}.orig.tar.xz"
 git archive HEAD debian > "$stage/debian.tar"
 tar -xf "$stage/debian.tar" -C "$stage/$prefix"
 (cd "$stage/$prefix" && dpkg-buildpackage -us -uc -sa)
-cp "$stage/"*.deb "$stage/"*.dsc "$stage/"*.tar.xz "$stage/"*.buildinfo "$stage/"*.changes dist/
-(cd dist && sha256sum "${base}_${version}_all.deb" "${base}_${upstream}.orig.tar.xz" "${base}_${version}.debian.tar.xz" "${base}_${version}.dsc" > SHA256SUMS && sha256sum -c SHA256SUMS)
-hash=$(sha256sum "dist/${base}_${upstream}.orig.tar.xz" | cut -d' ' -f1)
-sed "s/@ARCHIVE_HASH@/$hash/" "$stage/$prefix/packaging/PKGBUILD.in" >dist/PKGBUILD
-bash -n dist/PKGBUILD
+cp "$stage/"*.deb "$stage/"*.dsc "$stage/"*.tar.xz "$stage/"*.buildinfo "$stage/"*.changes "$out/"
+cp "$out/${base}_${version}_all.deb" dist/
+(cd "$out" && sha256sum "${base}_${version}_all.deb" "${base}_${upstream}.orig.tar.xz" "${base}_${version}.debian.tar.xz" "${base}_${version}.dsc" > SHA256SUMS && sha256sum -c SHA256SUMS)
+hash=$(sha256sum "$out/${base}_${upstream}.orig.tar.xz" | cut -d' ' -f1)
+sed "s/@ARCHIVE_HASH@/$hash/" "$stage/$prefix/packaging/PKGBUILD.in" >"$out/PKGBUILD"
+bash -n "$out/PKGBUILD"

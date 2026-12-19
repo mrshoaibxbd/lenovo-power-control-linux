@@ -1,6 +1,14 @@
-# Lenovo Power Control 2.0.0
+# Lenovo Power Control 2.0.1
 
 **Draft for maintainer review.** Confirm the application's redistribution license, metadata terms and bundled runtime obligations before publication. No physical charging changes were tested.
+
+## Changes since the 2.0.0 draft
+
+- A small lightning bolt marks confirmed external power. UPower line-power notifications and a read-only sysfs fallback keep it current. Conflicting reports hide the bolt and appear in Diagnostics.
+- Measurements and identifiers stay on one line. Truncated text is available in tooltips. Battery electrical readings remain distinct from adapter output.
+- Windows remain decorated, resizable and maximizable. F11 and GTK fullscreen requests are handled in the application. Compositor shortcuts may override this behavior.
+- About links to [Md Shoaib Mahmud](https://shoaib.bd), the [repository](https://github.com/mrshoaibxbd/lenovo-power-control-linux) and [published releases](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases).
+- PKGBUILD is an untested Arch packaging recipe. It is not a native binary package.
 
 ## Highlights
 
@@ -12,7 +20,7 @@
 
 ## Install or upgrade
 
-Verify the checksum list. Install with `sudo apt install ./lenovo-power-control_2.0.0-1_all.deb`. Open Lenovo Power Control as a regular desktop user. The package upgrades 1.4.2 in place. The historical 1.0 package has a different name and is not automatically removed.
+Verify the checksum list. Install with `sudo apt install ./lenovo-power-control_2.0.1-1_all.deb`. Open Lenovo Power Control as a regular desktop user. The package upgrades 1.4.2 and the 2.0.0 draft in place. The historical 1.0 package has a different name and is not automatically removed.
 
 ## Verification and limitations
 

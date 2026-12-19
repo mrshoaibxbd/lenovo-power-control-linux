@@ -8,9 +8,10 @@
     <p>Inspect battery capacity, charge cycles and power readings from UPower. Compare measured full-charge energy to the original design capacity.</p>
     <p>Choose among charging policies exposed by supported Linux drivers and verify the result after authentication.</p>
   </description>
-  <url type="homepage">https://github.com/mrshoaibxbd/lenovo-power-control-linux</url>
+  <url type="homepage">https://shoaib.bd</url>
+  <url type="vcs-browser">https://github.com/mrshoaibxbd/lenovo-power-control-linux</url>
   <launchable type="desktop-id">io.github.mrshoaibxbd.LenovoPowerControl.desktop</launchable>
   <provides><binary>lenovo-power-control</binary></provides>
-  <releases><release version="2.0.0" date="2026-12-19"/></releases>
+  <releases><release version="2.0.1" date="2026-12-19"/></releases>
   <content_rating type="oars-1.1"/>
 </component>
