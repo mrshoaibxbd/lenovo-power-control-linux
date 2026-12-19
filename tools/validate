@@ -21,3 +21,9 @@ for path in bin/lenovo-power-control lib/python3/dist-packages/lenovo_power_cont
     grep -q "usr/$path" build/contents
 done
 lintian "$pkg"
+# Rebuild the source artifact as a downstream builder would, without Git.
+stage=$(mktemp -d "$PWD/build/rebuild.XXXXXX")
+dpkg-source -x dist/lenovo-power-control_2.0.0-1.dsc "$stage/src"
+(cd "$stage/src" && dpkg-buildpackage -us -uc -b)
+cmp "$pkg" "$stage/$(basename "$pkg")"
+echo "Debian source rebuild is byte-identical"

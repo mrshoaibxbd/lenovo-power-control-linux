@@ -8,7 +8,7 @@ base=lenovo-power-control
 prefix=$base-$upstream
 mkdir -p build dist
 stage=$(mktemp -d "$PWD/build/package.XXXXXX")
-export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+export SOURCE_DATE_EPOCH=$(dpkg-parsechangelog -S Timestamp)
 git archive --prefix="$prefix/" HEAD -- . ':!debian' ':!packaging/PKGBUILD' > "$stage/upstream.tar"
 tar -xf "$stage/upstream.tar" -C "$stage"
 xz -c "$stage/upstream.tar" > "$stage/${base}_${upstream}.orig.tar.xz"
