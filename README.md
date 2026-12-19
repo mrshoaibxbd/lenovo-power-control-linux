@@ -1,21 +1,80 @@
-# ⚡ Lenovo Power Control (Linux)
+# Lenovo Power Control for Linux
 
-A native, highly optimized GTK3 monitoring dashboard and ACPI firmware bridge for Lenovo hardware (e.g., Ideapad Slim 3i).
+Monitor battery charge, power and estimated capacity health in a native GTK4 desktop app. On supported systems, choose a charging policy and check which mode the kernel actually reports afterward.
 
-Standard Linux kernel drivers (`ideapad_laptop`) often fail to bind to the specific ACPI signatures of newer Lenovo motherboards. This utility acts as a direct bridge to the hardware's `VPC2004` node, allowing users to toggle **Conservation Mode** (limiting battery charge to 80% to vastly extend lithium-ion cell longevity) without relying on generic drivers.
+**2.0.0 is a review build.** Redistribution terms are awaiting the maintainer's decision. [Release history](https://github.com/mrshoaibxbd/lenovo-power-control-linux/releases) · [Hardware support](docs/hardware-support.md) · [Troubleshooting](docs/troubleshooting.md)
 
-### 🚀 v1.4.2 Architectural Upgrades
-* **Engine Rebuild:** Fully refactored from Tkinter to native Python GTK3 bindings (`PyGObject`) for hardware-composited rendering and stability.
-* **Tactical Glassmorphism:** Implemented a solid dark-mode gradient UI utilizing GTK CSS.
-* **Advanced Telemetry:** Integrated `upower` daemon parsing via background threading to display real-time voltage, charge cycles, and energy metrics without UI freezing.
-* **Native Integration:** Bundled as a system-wide Debian (`.deb`) package with custom icons and PolicyKit (`pkexec`) security escalation.
+![Overview showing 76 percent charge, discharge time and battery health](docs/Overview.png)
 
-### 🛠️ Dependencies
-This utility requires the following Linux bridging tools:
-```bash
-sudo apt install python3-gi upower policykit-1
-# Installation 
-Download the compiled .deb package from the Releases page and install it natively
+| Capacity and cycles | Charging policy |
+| --- | --- |
+| ![Health page showing measured capacity above design](docs/Health.png) | ![Charging page with three choices and explicit Apply](docs/Charging.png) |
 
-sudo dpkg -i lenovo-power-control_1.4.2_amd64.deb
-sudo apt-get install -f # Resolves any missing dependencies automatically
+The screenshots show the application running with simulated measurements. [Dark appearance](docs/dark.png) is also available. Preferences can follow the system or select light or dark.
+
+## What you can do
+
+- Switch between physical batteries and see state, energy, voltage, power rate and available time estimates.
+- Compare full-charge energy with design energy and check the reported cycle count.
+- Review the current charging policy before applying changes. Shared controllers are identified.
+- Inspect system and driver details, refresh discovery and preview a diagnostic report before copying it.
+- Use the dashboard even without charging controls. If UPower disconnects, a banner identifies the retained readings.
+
+## Install a review package
+
+Target systems are Debian 12+, Ubuntu 24.04+ and Pop!_OS 24.04+. Check the [validation notes](docs/testing.md) for actual test scope. Driver and firmware support vary independently of distribution version.
+
+From the directory containing the verified Debian artifact and checksum list, run
+
+```sh
+grep '  lenovo-power-control_2.0.0-1_all.deb$' SHA256SUMS | sha256sum -c -
+sudo apt install ./lenovo-power-control_2.0.0-1_all.deb
+lenovo-power-control
+```
+
+Open **Lenovo Power Control** from the desktop launcher as your normal user. APT resolves Python 3.10+, PyGObject with Cairo, GTK 4.8+, libadwaita 1.2+, UPower, PolicyKit and GSettings dependencies. A desktop authentication agent is needed for changes.
+
+To uninstall, use `sudo apt remove lenovo-power-control`. Installation and removal leave charging policies and user preferences alone.
+
+### Portable frontend
+
+On x86-64 Linux with the same Python, GTK, libadwaita, Cairo and UPower runtime dependencies, the review AppImage runs with
+
+```sh
+chmod +x LenovoPowerControl-2.0.0-x86_64.AppImage
+./LenovoPowerControl-2.0.0-x86_64.AppImage --appimage-extract-and-run
+```
+
+The AppImage relies on the host runtime. Charging requires the trusted native helper and its PolicyKit action installed on the host. See [installation and other formats](docs/installation.md).
+
+## Charging modes
+
+Linux drivers expose controls through sysfs. The application reads the supported list in `charge_types`, prefers a matching `charge_type` for a single mode change when available, and supports the Lenovo IdeaPad driver's legacy `conservation_mode` control. It never writes both interfaces for one request.
+
+On the reference IdeaPad, **Fast** requests rapid charging, **Standard** requests normal charging and **Conservation** selects `Long_Life`. The firmware decides the charging limit. Enabling conservation need not discharge an already full battery. Other hardware can expose different modes. Unsupported configurations stay read-only.
+
+Only **Apply Changes** requests administrator authentication. The installed helper independently checks the target and supported modes, makes at most one write, then reads back the hardware state. [Security design](docs/security.md)
+
+## How health is calculated
+
+Measured capacity ratio is 100 × full-charge energy ÷ design energy. With 48.69 Wh full and 47 Wh design the ratio is 103.6%. The health gauge stops at 100% and estimated loss is 0%. Manufacturing tolerances and firmware estimates can explain the difference. This measurement cannot predict lifespan or establish physical battery safety.
+
+## Development
+
+Use the distribution Python interpreter and GTK introspection packages. See [setup](CONTRIBUTING.md) for dependencies. In a checkout with the tools installed, run
+
+```sh
+tests/run --cov=lenovo_power_control --cov-branch
+meson setup build/meson --prefix=/usr
+meson compile -C build/meson
+tools/build-deb
+tools/validate
+```
+
+The packaging script builds committed HEAD and places the Debian source package, binary package, checksums and Arch build recipe in `dist/`. See [architecture](docs/architecture.md), [tests](docs/testing.md), [release procedure](docs/releasing.md) and [changelog](CHANGELOG.md).
+
+## Project
+
+Created by **Md Shoaib Mahmud** · [Project repository](https://github.com/mrshoaibxbd/lenovo-power-control-linux) · [Developer website](https://shoaib.yzz.me)
+
+No project license has been confirmed. Public redistribution of this build is pending explicit approval. The new icon is original vector artwork for this project.
