@@ -100,6 +100,8 @@ def test_about(monkeypatch):
     ui.Window.about(None)
     assert constructor.call_args.kwargs["website"] == "https://shoaib.bd"
     assert constructor.call_args.kwargs["developer_name"] == "Md Shoaib Mahmud"
+    dialog.set_resizable.assert_called_once_with(False)
+    dialog.connect.assert_called_once_with("notify::maximized", ui.reject_maximize)
     repo = "https://github.com/mrshoaibxbd/lenovo-power-control-linux"
     dialog.add_link.assert_any_call("View Releases", repo + "/releases")
     dialog.add_link.assert_any_call("Project repository", repo)
@@ -109,6 +111,13 @@ def test_about(monkeypatch):
     metadata = ET.parse(next(Path("data").glob("*.metainfo.xml")))
     assert metadata.findtext("url[@type='homepage']") == "https://shoaib.bd"
     assert metadata.findtext("url[@type='vcs-browser']") == repo
+
+
+def test_dialog_geometry_protection():
+    dialog = Mock()
+    ui.protect_dialog_geometry(dialog)
+    dialog.set_resizable.assert_called_once_with(False)
+    dialog.connect.assert_called_once_with("notify::maximized", ui.reject_maximize)
 
 
 display = pytest.mark.skipif(ui.Gdk.Display.get_default() is None, reason="Use tests/run")
@@ -155,7 +164,8 @@ def test_power_window():
     monitor = Mock()
     window = ui.Window(app, monitor, dict, match=lambda _: None, read_power=lambda: kernel)
     window.present()
-    assert window.get_decorated() and window.get_resizable() and not window.is_fullscreen()
+    assert window.get_decorated() and not window.get_resizable() and not window.is_fullscreen()
+    assert window.get_default_size() == (640, 768)
     assert not window.lookup_action("fullscreen")
     device = parse("/test", {"Type": 2, "IsPresent": True, "PowerSupply": True})
 

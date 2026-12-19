@@ -1,3 +1,13 @@
+lenovo-power-control (2.0.2-1) unstable; urgency=medium
+
+  * Fix the main window at a predictable 640 x 768 geometry.
+  * Prevent the main window from being maximized.
+  * Keep Preferences and About dialogs non-resizable.
+  * Reject maximize requests for auxiliary dialogs.
+  * Add regression tests for dialog geometry protection.
+
+ -- Md Shoaib Mahmud <mrshoaibxbd@users.noreply.github.com>  Sat, 19 Dec 2026 13:49:14 +0600
+
 lenovo-power-control (2.0.1-1) unstable; urgency=medium
 
   * License original code and artwork under MIT and include DEP-5 terms.

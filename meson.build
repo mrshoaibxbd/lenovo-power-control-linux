@@ -1,4 +1,4 @@
-project('lenovo-power-control', version: '2.0.1', license: 'MIT', meson_version: '>=0.61.0')
+project('lenovo-power-control', version: '2.0.2', license: 'MIT', meson_version: '>=0.61.0')
 id = 'io.github.mrshoaibxbd.LenovoPowerControl'
 share = get_option('datadir')
 install_subdir('src/lenovo_power_control', install_dir: get_option('module_dir'), exclude_directories: ['__pycache__'])

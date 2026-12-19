@@ -7,7 +7,9 @@ ruff format --check src tests
 tests/run --cov=lenovo_power_control --cov-branch
 tools/build-deb
 tools/validate
-out=dist/v2.0.1
+version=$(dpkg-parsechangelog -S Version)
+upstream=${version%-*}
+out="dist/v$upstream"
 if [ -n "${APPIMAGETOOL:-}" ]; then
     packaging/build-appimage
     cat "$out/AppImage.sha256" >>"$out/SHA256SUMS"

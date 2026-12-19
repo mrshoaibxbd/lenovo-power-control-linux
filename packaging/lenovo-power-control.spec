@@ -1,5 +1,5 @@
 Name:           lenovo-power-control
-Version:        2.0.1
+Version:        2.0.2
 Release:        1%{?dist}
 Summary:        Monitor batteries and manage supported charging modes
 License:        MIT

@@ -115,6 +115,16 @@ def block_fullscreen_key(_controller, keyval, _keycode, _state):
     return keyval == Gdk.KEY_F11
 
 
+def reject_maximize(window, _spec):
+    if window.is_maximized():
+        window.unmaximize()
+
+
+def protect_dialog_geometry(window):
+    window.set_resizable(False)
+    window.connect("notify::maximized", reject_maximize)
+
+
 def reject_fullscreen(window, _spec):
     if not window.is_fullscreen():
         window.leaving_fullscreen = False
@@ -181,7 +191,14 @@ class Window(Adw.ApplicationWindow):
         match=match_native,
         read_power=sysfs_online,
     ):
-        super().__init__(application=app, title=NAME, default_width=812, default_height=700)
+        super().__init__(
+            application=app,
+            title=NAME,
+            default_width=640,
+            default_height=768,
+        )
+        self.set_resizable(False)
+        self.connect("notify::maximized", reject_maximize)
         self.leaving_fullscreen = False
         self.connect("notify::fullscreened", reject_fullscreen)
         keys = Gtk.EventControllerKey()
@@ -286,8 +303,13 @@ class Window(Adw.ApplicationWindow):
 
     def preferences(self):
         dialog = Adw.PreferencesWindow(
-            transient_for=self, modal=True, title="Preferences", default_height=250
+            transient_for=self,
+            modal=True,
+            title="Preferences",
+            default_width=420,
+            default_height=250,
         )
+        protect_dialog_geometry(dialog)
         page = Adw.PreferencesPage()
         section = Adw.PreferencesGroup(title="Appearance")
         row = Adw.ComboRow(
@@ -323,6 +345,7 @@ class Window(Adw.ApplicationWindow):
             copyright="Copyright (c) 2026 Md Shoaib Mahmud",
             comments="Independent battery monitoring and charging controls for Linux.",
         )
+        protect_dialog_geometry(dialog)
         for title, uri in LINKS.items():
             dialog.add_link(title, uri)
         dialog.add_acknowledgement_section(

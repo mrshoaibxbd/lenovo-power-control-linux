@@ -13,7 +13,28 @@ assert p.findtext("action/defaults/allow_inactive")=="no"
 assert p.findtext("action/annotate[@key='org.freedesktop.policykit.exec.path']")=="/usr/libexec/lenovo-power-control/lenovo-power-control-helper"
 ET.parse(next(Path("data").glob("*.svg")))
 PY
-pkg=dist/v2.0.1/lenovo-power-control_2.0.1-1_all.deb
+version=$(dpkg-parsechangelog -S Version)
+upstream=${version%-*}
+base=lenovo-power-control
+out="dist/v$upstream"
+pkg="$out/${base}_${version}_all.deb"
+dsc="$out/${base}_${version}.dsc"
+orig="$out/${base}_${upstream}.orig.tar.xz"
+debian_tar="$out/${base}_${version}.debian.tar.xz"
+
+for artifact in "$pkg" "$dsc" "$orig" "$debian_tar"; do
+    if [ ! -f "$artifact" ]; then
+        echo "Missing release artifact: $artifact" >&2
+        exit 1
+    fi
+done
+
+actual_version=$(dpkg-deb -f "$pkg" Version)
+if [ "$actual_version" != "$version" ]; then
+    echo "Package version mismatch: expected $version, got $actual_version" >&2
+    exit 1
+fi
+
 dpkg-deb --info "$pkg"
 dpkg-deb --contents "$pkg" >build/contents
 grep -E '^-rwxr-xr-x root/root .*usr/libexec/lenovo-power-control/lenovo-power-control-helper$' build/contents
@@ -21,11 +42,14 @@ for path in bin/lenovo-power-control lib/python3/dist-packages/lenovo_power_cont
     grep -q "usr/$path" build/contents
 done
 lintian "$pkg"
+
 # Rebuild the source artifact as a downstream builder would, without Git.
+export SOURCE_DATE_EPOCH=$(dpkg-parsechangelog -S Timestamp)
 stage=$(mktemp -d "$PWD/build/rebuild.XXXXXX")
-dpkg-source -x dist/v2.0.1/lenovo-power-control_2.0.1-1.dsc "$stage/src"
+dpkg-source -x "$dsc" "$stage/src"
 (cd "$stage/src" && dpkg-buildpackage -us -uc -b)
 cmp "$pkg" "$stage/$(basename "$pkg")"
 echo "Debian source rebuild is byte-identical"
-tar -xOf dist/v2.0.1/lenovo-power-control_2.0.1.orig.tar.xz lenovo-power-control-2.0.1/LICENSE | cmp LICENSE -
+
+tar -xOf "$orig" "$base-$upstream/LICENSE" | cmp LICENSE -
 dpkg-deb --fsys-tarfile "$pkg" | tar -xOf - ./usr/share/doc/lenovo-power-control/copyright | cmp debian/copyright -
