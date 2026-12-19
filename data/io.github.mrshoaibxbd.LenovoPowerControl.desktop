@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Lenovo Power Control
+Comment=Monitor battery health and manage charging modes
+Exec=lenovo-power-control
+Icon=io.github.mrshoaibxbd.LenovoPowerControl
+Terminal=false
+Type=Application
+Categories=System;
+Keywords=battery;conservation;energy;charging;
+StartupNotify=true

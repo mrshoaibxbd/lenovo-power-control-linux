@@ -1,0 +1,5 @@
+.hero { background: linear-gradient(135deg, alpha(#20bc9a,.17), alpha(#438ff7,.12)); border-radius: 20px; padding: 22px 16px; }
+.reading { font-size: 3.6em; font-weight: 800; font-feature-settings: "tnum"; }
+.metric { padding: 17px; }
+.figure { font-size: 1.6em; font-weight: 700; }
+.pill-label { background-color: alpha(currentColor,.08); border-radius: 18px; padding: 6px 14px; }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.mrshoaibxbd.LenovoPowerControl</id>
+  <name>Lenovo Power Control</name>
+  <summary>Monitor battery health and choose charging modes</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <description>
+    <p>Inspect battery capacity, charge cycles and power readings from UPower. Compare measured full-charge energy to the original design capacity.</p>
+    <p>Choose among charging policies exposed by supported Linux drivers and verify the result after authentication.</p>
+  </description>
+  <url type="homepage">https://github.com/mrshoaibxbd/lenovo-power-control-linux</url>
+  <launchable type="desktop-id">io.github.mrshoaibxbd.LenovoPowerControl.desktop</launchable>
+  <provides><binary>lenovo-power-control</binary></provides>
+  <releases><release version="2.0.0" date="2026-12-19"/></releases>
+  <content_rating type="oars-1.1"/>
+</component>

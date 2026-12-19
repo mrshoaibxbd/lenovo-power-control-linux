@@ -1,0 +1,3 @@
+#!/usr/bin/python3 -I
+from lenovo_power_control.application import main
+raise SystemExit(main())

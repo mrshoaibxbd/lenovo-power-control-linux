@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.coverage*
+/build/
+/dist/
+/debian/.debhelper/
+/debian/*.substvars
+/debian/files
+/debian/lenovo-power-control/
+/debian/debhelper-build-stamp
+/obj-*/

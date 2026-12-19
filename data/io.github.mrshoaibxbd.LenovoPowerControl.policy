@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<policyconfig>
+  <vendor>Md Shoaib Mahmud</vendor>
+  <vendor_url>https://github.com/mrshoaibxbd/lenovo-power-control-linux</vendor_url>
+  <action id="io.github.mrshoaibxbd.LenovoPowerControl.set-charging-mode">
+    <description>Change the battery charging mode</description>
+    <message>Administrator authentication is required to change the battery charging mode</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/lenovo-power-control/lenovo-power-control-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">set-mode</annotate>
+  </action>
+</policyconfig>

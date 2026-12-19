@@ -1,0 +1,529 @@
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+import logging
+from pathlib import Path
+
+from gi.repository import Adw, Gio, GLib, Gtk
+
+from . import APP_ID, NAME, VERSION
+from .authorization import Authorization, Phase, available
+from .diagnostics import report
+from .hardware import discover, match_native
+from .health import capacity
+from .upower import Monitor
+
+URL = "https://github.com/mrshoaibxbd/lenovo-power-control-linux"
+DESCRIPTIONS = {
+    "Fast": "Request rapid charging when operating conditions allow.",
+    "Standard": "Use the normal charging policy.",
+    "Long_Life": "Use the firmware’s long-life charging policy. The limit depends on the laptop.",
+    "Enabled": "Let the firmware limit charging to conserve battery capacity.",
+    "Disabled": "Turn off the conservation policy.",
+    "Trickle": "Request low-current charging.",
+    "Adaptive": "Let the controller adapt its charging policy.",
+    "Bypass": "Request the controller’s bypass policy.",
+}
+THEMES = (Adw.ColorScheme.DEFAULT, Adw.ColorScheme.FORCE_LIGHT, Adw.ColorScheme.FORCE_DARK)
+
+
+def label(text, *classes):
+    return Gtk.Label(
+        label=text, wrap=True, justify=Gtk.Justification.CENTER, css_classes=list(classes)
+    )
+
+
+def column(spacing=12, *classes):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing, css_classes=list(classes))
+
+
+def value(n, unit="", digits=1):
+    return "Unavailable" if n is None else f"{n:.{digits}f}{unit}"
+
+
+def duration(b):
+    secs = b.empty if b.state == "Discharging" else b.charged if b.state == "Charging" else None
+    if not secs:
+        return ""
+    hours, minutes = divmod(max(1, round(secs / 60)), 60)
+    return f"{hours} h {minutes:02} min " + (
+        "remaining" if b.state == "Discharging" else "until full"
+    )
+
+
+def group(title, items):
+    section = Adw.PreferencesGroup(title=title)
+    for key, text in items.items():
+        row = Adw.ActionRow(title=GLib.markup_escape_text(key))
+        detail = label(text, "dim-label")
+        detail.set_max_width_chars(22)
+        detail.set_width_chars(min(12, len(text)))
+        detail.set_xalign(1)
+        detail.set_wrap_mode(2)
+        detail.set_justify(Gtk.Justification.RIGHT)
+        row.add_suffix(detail)
+        section.add(row)
+    return section
+
+
+def gauge(percent):
+    widget = Gtk.DrawingArea(content_height=48, content_width=150, hexpand=True)
+
+    def draw(area, cr, width, height):
+        w = min(width - 20, 360)
+        cr.translate((width - w) / 2, 4)
+        for i in range(24):
+            x = i * w / 24
+            cr.set_line_width(max(2, w / 24 - 4))
+            cr.set_line_cap(1)
+            fill = 0 if percent is None else max(0, min(1, percent * 0.24 - i))
+            for amount in (0, fill):
+                if amount:
+                    cr.set_source_rgb(
+                        0.04 + 0.16 * i / 24, 0.68 - 0.21 * i / 24, 0.55 + 0.42 * i / 24
+                    )
+                else:
+                    color = area.get_style_context().get_color()
+                    cr.set_source_rgba(color.red, color.green, color.blue, 0.13)
+                cr.move_to(x, 32)
+                cr.line_to(x, 32 - 24 * (amount or 1))
+                cr.stroke()
+
+    widget.set_draw_func(draw)
+    return widget
+
+
+def hero(title, percent, caption):
+    box = column(6, "hero")
+    box.append(label(title, "heading"))
+    box.append(label(value(percent, "%", 0) if percent is not None else "—", "reading"))
+    box.append(gauge(percent))
+    box.append(label(caption, "title-3"))
+    return box
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app, monitor=Monitor, scan=discover, auth=None, match=match_native):
+        super().__init__(application=app, title=NAME, default_width=812, default_height=700)
+        self.scan = scan
+        self.match = match
+        self.switching = False
+        self.auth = auth or Authorization()
+        self.devices = []
+        self.controllers = {}
+        self.pending = None
+        self.current = None
+        self.online = None
+        self.status = "Connecting"
+        self.last = "No change requested"
+        self.phase = Phase.LOADING
+        self.polkit = "Checking"
+        self.settings = Gio.Settings.new(APP_ID)
+        self.theme(self.settings.get_enum("appearance"))
+        provider = Gtk.CssProvider()
+        provider.load_from_path(str(Path(__file__).with_name("style.css")))
+        Gtk.StyleContext.add_provider_for_display(
+            self.get_display(), provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+        )
+        outer = column(0)
+        self.set_content(outer)
+        self.stack = Adw.ViewStack(vexpand=True)
+        self.pages = {}
+        for title, icon in [
+            ("Overview", "battery-good-symbolic"),
+            ("Health", "emblem-favorite-symbolic"),
+            ("Charging", "battery-full-charging-symbolic"),
+            ("Diagnostics", "utilities-system-monitor-symbolic"),
+        ]:
+            page = column(20)
+            for side in ("start", "end", "top", "bottom"):
+                getattr(page, "set_margin_" + side)(18)
+            scroll = Gtk.ScrolledWindow(
+                hscrollbar_policy=Gtk.PolicyType.NEVER,
+                child=Adw.Clamp(maximum_size=690, tightening_threshold=490, child=page),
+            )
+            self.pages[title] = page
+            self.stack.add_titled_with_icon(scroll, title, title, icon)
+        header = Adw.HeaderBar()
+        title = Adw.ViewSwitcherTitle(stack=self.stack, title=NAME)
+        header.set_title_widget(title)
+        menu = Gio.Menu()
+        for name, callback in [("Preferences", self.preferences), ("About", self.about)]:
+            action = Gio.SimpleAction.new(name.lower(), None)
+            action.connect("activate", lambda *_, cb=callback: cb())
+            self.add_action(action)
+            menu.append(name, "win." + name.lower())
+        header.pack_end(
+            Gtk.MenuButton(
+                icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Main menu"
+            )
+        )
+        outer.append(header)
+        self.selector = Gtk.DropDown(
+            halign=Gtk.Align.CENTER, tooltip_text="Select battery", visible=False
+        )
+        self.selector.connect("notify::selected", self.selected)
+        outer.append(self.selector)
+        self.notice = label("Connecting to UPower…", "heading")
+        outer.append(self.notice)
+        outer.append(self.stack)
+        bar = Adw.ViewSwitcherBar(stack=self.stack)
+        title.bind_property("title-visible", bar, "reveal", 2)
+        outer.append(bar)
+        self.watch = Gio.bus_watch_name(
+            Gio.BusType.SYSTEM,
+            "org.freedesktop.PolicyKit1",
+            Gio.BusNameWatcherFlags.NONE,
+            lambda *_: self.policy("Running"),
+            lambda *_: self.policy("Inactive or unavailable"),
+        )
+        self.monitor = monitor(self.update)
+        self.connect("close-request", self.close_window)
+        self.render()
+
+    def close_window(self, *_):
+        if self.auth.busy and self.phase != Phase.UNKNOWN:
+            return True
+        self.monitor.close()
+        Gio.bus_unwatch_name(self.watch)
+        return False
+
+    def policy(self, state):
+        self.polkit = state
+        self.diagnostics()
+
+    def theme(self, index):
+        Adw.StyleManager.get_default().set_color_scheme(THEMES[index])
+
+    def preferences(self):
+        dialog = Adw.PreferencesWindow(
+            transient_for=self, modal=True, title="Preferences", default_height=250
+        )
+        page = Adw.PreferencesPage()
+        section = Adw.PreferencesGroup(title="Appearance")
+        row = Adw.ComboRow(
+            title="Color scheme",
+            model=Gtk.StringList.new(["System", "Light", "Dark"]),
+            selected=self.settings.get_enum("appearance"),
+        )
+
+        def change(*_):
+            self.settings.set_enum("appearance", row.get_selected())
+            self.theme(row.get_selected())
+
+        row.connect("notify::selected", change)
+        section.add(row)
+        page.add(section)
+        dialog.add(page)
+        dialog.present()
+
+    def about(self):
+        dialog = Adw.AboutWindow(
+            transient_for=self,
+            modal=True,
+            application_name=NAME,
+            application_icon=APP_ID,
+            developer_name="Md Shoaib Mahmud",
+            version=VERSION,
+            website=URL,
+            issue_url=URL + "/issues",
+            comments="Battery monitoring and charging controls for Linux. Redistribution license pending.",
+        )
+        dialog.add_acknowledgement_section(
+            "Built with", ["GTK", "libadwaita", "UPower", "PyGObject"]
+        )
+        dialog.present()
+
+    def selected(self, *_):
+        if not self.switching:
+            self.pending = None
+            self.phase = Phase.READY
+            self.render()
+
+    def update(self, devices, online):
+        if devices is not None:
+            self.status = "Connected"
+            self.online = online
+            if [b.path for b in devices] != [b.path for b in self.devices]:
+                self.switching = True
+                self.selector.set_model(
+                    Gtk.StringList.new([Path(b.native or b.path).name for b in devices])
+                )
+                self.selector.set_visible(len(devices) > 1)
+                self.switching = False
+                self.pending = None
+            self.devices = devices
+        else:
+            self.status = "Unavailable"
+        if self.phase == Phase.LOADING:
+            self.phase = Phase.READY
+        self.render()
+
+    def clear(self, name):
+        page = self.pages[name]
+        while child := page.get_first_child():
+            page.remove(child)
+        return page
+
+    def render(self):
+        try:
+            self.controllers = self.scan()
+        except (OSError, RuntimeError, ValueError):
+            self.controllers = {}
+        connected = self.status == "Connected"
+        self.notice.set_visible(not connected)
+        self.notice.set_label(
+            "Connecting to UPower…"
+            if self.status == "Connecting"
+            else "UPower unavailable · Showing last known readings"
+            if self.devices
+            else "UPower unavailable"
+        )
+        self.diagnostics()
+        index = self.selector.get_selected()
+        b = self.devices[index] if index < len(self.devices) else None
+        c = self.controllers.get(self.match(b.native)) if b else None
+        if self.current != c and not self.auth.busy:
+            self.pending = None
+            if self.phase == Phase.PENDING:
+                self.phase = Phase.READY
+        self.current = c
+        if not b:
+            self.charge_view = None
+            for name in ["Overview", "Health", "Charging"]:
+                self.clear(name).append(
+                    Adw.StatusPage(
+                        title="No battery detected" if connected else self.status,
+                        icon_name="battery-missing-symbolic",
+                        description="Waiting for a system battery. See Diagnostics for connection details.",
+                    )
+                )
+            return
+        h = capacity(b.full, b.design)
+        overview = self.clear("Overview")
+        connection = {True: "External power", False: "On battery", None: "Power source unknown"}[
+            self.online
+        ]
+        panel = hero(connection, b.percent, b.state)
+        if estimate := duration(b):
+            panel.append(label(estimate))
+        mode = c.label(c.active) if c else "Unavailable"
+        badge = label("Charging mode  ·  " + mode, "pill-label")
+        badge.set_halign(Gtk.Align.CENTER)
+        panel.append(badge)
+        overview.append(panel)
+        metrics = Gtk.FlowBox(
+            selection_mode=Gtk.SelectionMode.NONE,
+            homogeneous=True,
+            min_children_per_line=1,
+            max_children_per_line=3,
+            column_spacing=8,
+            row_spacing=8,
+        )
+        for key, number in [
+            ("Battery health", value(h.indicator if h else None, "%", 0)),
+            ("Full capacity", value(b.full, " Wh", 2)),
+            ("Charge cycles", value(b.cycles, "", 0)),
+        ]:
+            tile = column(5, "card", "metric")
+            tile.append(label(number, "figure"))
+            tile.append(label(key, "dim-label"))
+            metrics.append(tile)
+        overview.append(metrics)
+        overview.append(
+            group(
+                "Battery details",
+                {
+                    "Battery": b.vendor + " · " + b.model,
+                    "Stored energy": value(b.energy, " Wh", 2),
+                    "Voltage": value(b.voltage, " V", 3),
+                    {"Charging": "Charging power", "Discharging": "Discharge rate"}.get(
+                        b.state, "Battery power"
+                    ): value(b.rate, " W", 2),
+                },
+            )
+        )
+        health = self.clear("Health")
+        health.append(
+            hero(
+                "Estimated capacity health",
+                h.indicator if h else None,
+                "At or above design capacity"
+                if h and h.ratio >= 100
+                else "Of original design capacity"
+                if h
+                else "Capacity data unavailable",
+            )
+        )
+        health.append(
+            group(
+                "Capacity and use",
+                {
+                    "Measured capacity ratio": value(h.ratio if h else None, "%"),
+                    "Full-charge capacity": value(b.full, " Wh", 2),
+                    "Original design capacity": value(b.design, " Wh", 2),
+                    "Estimated capacity loss": value(h.loss if h else None, "%"),
+                    "Charge cycles": value(b.cycles, "", 0),
+                    "Technology": b.technology,
+                },
+            )
+        )
+        health.append(
+            label(
+                "The ratio compares full-charge energy with design energy. Manufacturing tolerances and firmware estimates can put it above 100%. Health is capped at 100% and does not predict lifespan.",
+                "dim-label",
+            )
+        )
+        view = (c, connected, self.phase, self.auth.busy, available(), self.last)
+        if getattr(self, "charge_view", None) != view:
+            self.charge_view = view
+            self.charging(connected)
+
+    def charging(self, connected):
+        page = self.clear("Charging")
+        c = self.current
+        if not c or len(c.choices) < 2:
+            page.append(
+                Adw.StatusPage(
+                    icon_name="battery-symbolic",
+                    title="Monitoring only",
+                    description=(c.error or "No alternative modes")
+                    if c
+                    else "No verified charging controller for this battery.",
+                )
+            )
+            return
+        panel = column(8, "hero")
+        panel.append(label("Current charging mode", "heading"))
+        panel.append(label(c.label(c.active), "title-1"))
+        panel.append(
+            label(
+                "Shared by " + ", ".join(c.batteries) if len(c.batteries) > 1 else c.target.name,
+                "dim-label",
+            )
+        )
+        page.append(panel)
+        ready = connected and available()
+        if c.legacy and c.target.name != "conservation_mode":
+            page.append(
+                label(
+                    "The legacy Conservation Mode control can reflect this same policy.",
+                    "dim-label",
+                )
+            )
+        choices = Adw.PreferencesGroup(
+            title="Choose a charging policy", sensitive=ready and not self.auth.busy
+        )
+        page.append(choices)
+        first = None
+        self.radios = {}
+        for mode in c.choices:
+            row = Adw.ActionRow(title=c.label(mode), subtitle=DESCRIPTIONS[mode])
+            radio = Gtk.CheckButton(valign=Gtk.Align.CENTER)
+            if first:
+                radio.set_group(first)
+            else:
+                first = radio
+            radio.set_active(mode == (self.pending or c.active))
+            radio.update_property([Gtk.AccessibleProperty.LABEL], [c.label(mode)])
+            radio.connect("toggled", self.choose, mode)
+            row.add_prefix(radio)
+            row.set_activatable_widget(radio)
+            choices.add(row)
+            self.radios[mode] = radio
+        self.feedback = label(
+            self.phase.value
+            + (
+                " · " + self.last
+                if self.phase in (Phase.FAILED, Phase.SUCCESS, Phase.UNKNOWN, Phase.CANCEL)
+                else ""
+            ),
+            "heading",
+        )
+        page.append(self.feedback)
+        if self.auth.busy:
+            page.append(Gtk.Spinner(spinning=True))
+        self.apply = Gtk.Button(
+            label="Apply Changes",
+            css_classes=["suggested-action", "pill"],
+            halign=Gtk.Align.CENTER,
+            sensitive=bool(
+                ready and not self.auth.busy and self.pending and self.pending != c.active
+            ),
+        )
+        self.apply.connect("clicked", self.submit)
+        page.append(self.apply)
+        page.append(
+            label(
+                "Administrator authentication is required."
+                if ready
+                else "Reconnect UPower and install the native helper and PolicyKit to enable changes.",
+                "dim-label",
+            )
+        )
+
+    def choose(self, radio, mode):
+        if radio.get_active():
+            self.pending = mode if self.current.active != mode else None
+            self.phase = Phase.PENDING if self.pending else Phase.READY
+            self.feedback.set_label(self.phase.value)
+            self.charge_view = None
+            self.apply.set_sensitive(bool(self.pending))
+
+    def submit(self, *_):
+        if self.pending and self.current and self.status == "Connected":
+            self.request = (self.current.batteries, self.pending)
+            self.auth.start(self.current, self.pending, self.operation)
+
+    def operation(self, phase, message):
+        self.phase = phase
+        if message:
+            self.last = message
+        self.selector.set_sensitive(not self.auth.busy)
+        if not self.auth.busy:
+            self.pending = None
+            self.last = f"{self.request[1]} · {message}"
+            logging.getLogger(__name__).info("event=charging result=%s", phase.name)
+        self.render()
+
+    def refresh(self, *_):
+        self.monitor.refresh()
+        self.render()
+
+    def diagnostics(self):
+        rows = report(
+            self.devices, self.controllers, self.status, self.last, self.polkit, self.match
+        )
+        if getattr(self, "rows", None) == rows:
+            return
+        self.rows = rows
+        page = self.clear("Diagnostics")
+        buttons = Gtk.Box(spacing=10, halign=Gtk.Align.CENTER)
+        for text, callback in [("Refresh", self.refresh), ("Copy diagnostics", self.preview)]:
+            button = Gtk.Button(label=text)
+            button.connect("clicked", callback)
+            buttons.append(button)
+        page.append(buttons)
+        page.append(group("System and charging support", self.rows))
+
+    def preview(self, *_):
+        text = "\n".join(f"{k}: {v}" for k, v in self.rows.items())
+        dialog = Adw.MessageDialog(transient_for=self, heading="Copy diagnostics?", body=text)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("copy", "Copy")
+        dialog.connect(
+            "response", lambda _, r: self.get_clipboard().set(text) if r == "copy" else None
+        )
+        dialog.present()
+
+
+def main():
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    app = Adw.Application(application_id=APP_ID)
+
+    def activate(app):
+        (app.get_active_window() or Window(app)).present()
+
+    app.connect("activate", activate)
+    return app.run(None)
